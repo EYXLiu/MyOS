@@ -54,9 +54,12 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
 
     RTL8139_Initialize();
 
+    RTL8139_SendARPRequest();
+    
     Shell_Initialize(&dir);
-    Shell_Run();
 
 end:
-    for (;;);
+    for (;;) {
+        RTL8139_Poll();
+    };
 }

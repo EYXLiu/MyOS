@@ -8,4 +8,6 @@ STAGE2_O.LIB
 
 /.vscode
 
+.venv
+
 make_scripts/load_fat

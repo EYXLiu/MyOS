@@ -55,7 +55,7 @@ void i686_Page_Map(
     if (!(pd[pd_idx] & PAGE_PRESENT)) {
         uint32_t pt_phys = i686_PMM_AllocPage();
 
-        if (!pt_phys || (pt_phys & 0xFFF)) {
+        if (pt_phys == 0xFFFFFFFF || (pt_phys & 0xFFF)) {
             log_err("PAGE", "invalid page table allocation");
             return;
         }

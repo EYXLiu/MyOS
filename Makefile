@@ -89,10 +89,12 @@ run: floppy
 	@qemu-system-i386 \
 		-m 512M \
 		-debugcon stdio \
-		-fda $(BUILD_DIR)/floppy.img \
-		-hda $(BUILD_DIR)/hdd.img \
-		-hdb $(BUILD_DIR)/hdb.img \
-		-nic user,model=rtl8139,hostfwd=tcp::1234-:1234 \
+		-drive file=$(BUILD_DIR)/floppy.img,format=raw,if=floppy \
+		-drive file=$(BUILD_DIR)/hdd.img,format=raw,index=0 \
+		-drive file=$(BUILD_DIR)/hdb.img,format=raw,index=1 \
+		-netdev user,id=net0,hostfwd=tcp::1234-:1234 \
+		-device rtl8139,netdev=net0 \
+		-object filter-dump,id=dump0,netdev=net0,file=rtl8139.pcap \
 		-device virtio-gpu-pci \
 		-display cocoa
 
