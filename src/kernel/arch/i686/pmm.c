@@ -83,7 +83,51 @@ uint32_t i686_PMM_AllocPage() {
     return 0xFFFFFFFF;
 }
 
+
+uint32_t i686_PMM_AllocPages(uint32_t count) {
+    if (count == 0 || count > total_pages)
+        return 0xFFFFFFFF;
+
+    for (uint32_t i = 0; i <= total_pages - count; i++) {
+        uint32_t j;
+
+        for (j = 0; j < count; j++) {
+            if (i686_PMM_TestBit(i + j))
+                break;
+        }
+
+        if (j == count) {
+            for (j = 0; j < count; j++)
+                i686_PMM_SetBit(i + j);
+
+            return i * PAGE_SIZE;
+        }
+
+        i += j;
+    }
+
+    return 0xFFFFFFFF;
+}
+
+
 void i686_PMM_FreePage(uint32_t phys_addr) {
     uint32_t index = phys_addr / 4096;
     i686_PMM_ClearBit(index);
+}
+
+void i686_PMM_FreePages(uint32_t phys_addr, uint32_t count) {
+    if (count == 0)
+        return;
+
+    if (phys_addr % PAGE_SIZE != 0)
+        return;
+
+    uint32_t start_page = phys_addr / PAGE_SIZE;
+
+    if (start_page >= total_pages || count > total_pages - start_page)
+        return;
+
+    for (uint32_t i = 0; i < count; i++) {
+        i686_PMM_ClearBit(start_page + i);
+    }
 }

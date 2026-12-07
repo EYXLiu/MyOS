@@ -9,6 +9,7 @@ typedef struct {
     uint16_t vendor_id;
     uint16_t device_id;
     uint64_t base;
+    uint8_t bar_type;
 } PCIDevice;
 
 PCIDevice i686_PCI_Initialize(uint16_t vendor_id);

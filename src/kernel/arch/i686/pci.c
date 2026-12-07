@@ -16,7 +16,7 @@ PCIDevice i686_PCI_Initialize(uint16_t vendor_id) {
                     
                 if (vendor == vendor_id) {
                     uint32_t cmd = i686_PCI_Read(bus, device, func, 0x04);
-                    cmd |= (1 << 1) | (1 << 2);
+                    cmd |= (1 << 0) | (1 << 2);
                     i686_PCI_Write(bus, device, func, 0x04, cmd);
                     cmd = i686_PCI_Read(bus, device, func, 0x04);
 
@@ -28,17 +28,36 @@ PCIDevice i686_PCI_Initialize(uint16_t vendor_id) {
                         uint32_t bar = i686_PCI_Read(bus, device, func, 0x10 + i*4);
                         if (bar == 0) continue;
 
-                        if (!(bar & 1)) {
-                            if ((bar & 0x6) == 0x4) {
-                                uint32_t bar_hi = i686_PCI_Read(bus, device, func, 0x10 + (i+1)*4);
-                                base = ((uint64_t)bar_hi << 32) | (bar & ~0xF);
-                                i++;
-                            } else {
-                                base = bar & ~0xF;
-                            }
+                        if (bar & 1) {
+                            // I/O BAR
+                            base = bar & ~3u;
+                            dev.bar_type = 1;
                             break;
                         }
+
+                        // Memory BAR
+                        uint32_t type = (bar >> 1) & 3;
+
+                        if (type == 2) {
+                            if (i == 5)
+                                continue;
+
+                            uint32_t high = i686_PCI_Read(
+                                bus, device, func, 0x10 + (i + 1) * 4
+                            );
+
+                            dev.base = ((uint64_t)high << 32) |
+                                    (bar & ~0xFULL);
+
+                            dev.bar_type = 0;
+                            break;
+                        }
+
+                        dev.base = bar & ~0xFULL;
+                        dev.bar_type = 0;
+                        break;
                     }
+                    
                     dev.bus = bus;
                     dev.device = device;
                     dev.func = func;

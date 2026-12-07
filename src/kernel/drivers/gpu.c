@@ -16,6 +16,11 @@ void GPU_Initialize() {
         return;
     }
 
+    if (g_Gpu.bar_type != 0) {
+        log_err("GPU", "expected Memory BAR");
+        return;
+    }
+
     log_debug("GPU", "mmio = 0x%x", g_Gpu.base);
 
     uint32_t gpu_phys = g_Gpu.base;
@@ -26,44 +31,13 @@ void GPU_Initialize() {
         gpu_page,
         PAGE_RW
     );
-
-    log_debug("GPU", "vendor: 0x%x", g_Gpu.vendor_id);
-    log_debug("GPU", "device: 0x%x", g_Gpu.device_id);
-    log_debug("GPU", "base: 0x%x", g_Gpu.base);
+    log_debug("GPU", "PCI device found!");
+    log_debug("GPU", "Vendor: 0x%x", g_Gpu.vendor_id);
+    log_debug("GPU", "Device: 0x%x", g_Gpu.device_id);
+    log_debug("GPU", "Bus: %d", g_Gpu.bus);
+    log_debug("GPU", "Device: %d", g_Gpu.device);
+    log_debug("GPU", "Function: %d", g_Gpu.func);
 }
 
 void GPU_Test() {
-    for (int i = 0; i < 6; i++) {
-        uint32_t bar = i686_PCI_Read(
-            g_Gpu.bus,
-            g_Gpu.device,
-            g_Gpu.func,
-            0x10 + i * 4
-        );
-
-        log_debug("GPU", "BAR%d = 0x%x", i, bar);
-    }
-    
-    uint8_t cap = i686_PCI_Read16(
-        g_Gpu.bus,
-        g_Gpu.device,
-        g_Gpu.func,
-        0x34
-    ) & 0xFF;
-
-    while (cap) {
-        uint32_t header = i686_PCI_Read(
-            g_Gpu.bus,
-            g_Gpu.device,
-            g_Gpu.func,
-            cap
-        );
-
-        uint8_t id = header & 0xFF;
-        uint8_t next = (header >> 8) & 0xFF;
-
-        log_debug("GPU", "Capability: id=%x offset=%x", id, cap);
-
-        cap = next;
-    }
 }
