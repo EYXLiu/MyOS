@@ -13,10 +13,13 @@
 #include <kfat/fat.h>
 #include <string.h>
 #include <arch/i686/pmm.h>
-#include <drivers/rtl8139.h>
-#include <drivers/vbe.h>
-#include <drivers/gpu.h>
+#include <drivers/keyboard/keyboard.h>
+#include <drivers/rtl8139/rtl8139.h>
+#include <drivers/vbe/vbe.h>
+#include <drivers/gpu/gpu.h>
 #include <kstring/string.h>
+#include <kernel/kernel.h>
+#include <drivers/timer/pit.h>
 
 extern uint8_t __bss_start;
 extern uint8_t __end;
@@ -53,10 +56,15 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     GPU_Test();
 
     RTL8139_Initialize();
+    Keyboard_Initialize();
+    PIT_Initialize(100);
+
     RTL8139_SendARPRequest();
 
     Shell_Initialize(&dir);
     Shell_Run();
+    
+    Kernel_Run();
 
 end:
     for (;;) {};

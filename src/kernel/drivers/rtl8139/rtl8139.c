@@ -55,22 +55,21 @@ uint8_t mac[6];
 
 void RTL8139_IRQHandler(Registers* regs)
 {
-    uint16_t status =
-        i686_inw(g_Rtl8139.base + RTL8139_ISR);
+    uint16_t status = i686_inw(
+        g_Rtl8139.base + RTL8139_ISR
+    );
 
     if (status == 0)
         return;
 
-    // Acknowledge interrupt sources
+    // Acknowledge the interrupt
     i686_outw(g_Rtl8139.base + RTL8139_ISR, status);
 
     if (status & RTL8139_INT_ROK) {
-        log_debug("RTL8139", "Packet received!");
-        RTL8139_Poll();
-    }
-
-    if (status & RTL8139_INT_TOK) {
-        log_debug("RTL8139", "Packet transmitted!");
+        Event_Push((KernelEvent) {
+            .type = EVENT_NETWORK_RX,
+            .data = 0
+        });
     }
 }
 
@@ -261,10 +260,8 @@ static uint16_t RTL8139_ReadRXWord(uint32_t offset)
     return lo | (hi << 8);
 }
 
-void RTL8139_Poll()
-{
-    for (int i = 0; i < 32; i++)
-    {
+void RTL8139_Poll() {
+    for (int i = 0; i < 32; i++) {
         // Check whether the receive buffer is empty
         if (i686_inb(g_Rtl8139.base + RTL8139_CMD) & 0x01)
             break;

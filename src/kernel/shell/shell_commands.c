@@ -20,7 +20,8 @@ const Command shell_command_list[] = {
     { "rmdir", "rmdir [dir name]" },
     { "rmfile", "rmfile [file name]" },
     { "echo", "echo -o [-n] [string...] -o [> | >>] [file name]" }, 
-    { "cat", "cat [file name...]"}
+    { "cat", "cat [file name...]"}, 
+    { "time", "time"}
 };
 
 const int command_count = sizeof(shell_command_list) / sizeof(Command);

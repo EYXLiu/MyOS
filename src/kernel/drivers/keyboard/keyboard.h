@@ -1,9 +1,12 @@
 #pragma once
 
+#include <stdint.h>
 
 // Source - https://stackoverflow.com/a
 // Posted by jonathan
 // Retrieved 2025-12-01, License - CC BY-SA 4.0
+
+#define KEYBOARD_LAYOUT_SIZE 128
 
 static const char kbd_US [128] =
 {
@@ -74,3 +77,6 @@ static const char kbd_US_shift [128] =
     0,  /* F12 Key */
     0,  /* All other keys are undefined */
 };
+
+void Keyboard_Initialize();
+void Keyboard_Process(uint8_t scancode);
