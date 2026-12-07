@@ -165,5 +165,16 @@ int main(int argc, char* argv[]) {
 
     fclose(f);
     printf("Files added successfully!\n");
+
+    uint32_t used = 0;
+
+    for (uint32_t i = 0; i < FS_TOTAL_BLOCKS; i++) {
+        if (bat[i / 8] & (1 << (i % 8)))
+            used++;
+    }
+
+    printf("Used blocks: %u\n", used);
+    printf("Free blocks: %u\n", FS_TOTAL_BLOCKS - used);
+    printf("Used space: %u bytes\n", used * FS_BLOCK_SIZE);
     return 0;
 }

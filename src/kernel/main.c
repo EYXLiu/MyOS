@@ -41,7 +41,7 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     // initialize first because framebuffer is required memory
     // VBE_Initialize(bootParams->vbeInfo, bootParams->vbeMode);
     
-    uint32_t root = FS_Initialize();
+    uint32_t root = FS_Load();
     Directory dir;
     FS_SetDirectory(&dir, root);
 

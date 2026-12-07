@@ -15,4 +15,6 @@ STAGE2_O.LIB
 
 *.log
 
+*.DS_Store
+
 make_scripts/load_fat
