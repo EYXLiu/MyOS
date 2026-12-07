@@ -39,13 +39,13 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     i686_Page_Initialize();
 
     // initialize first because framebuffer is required memory
-    VBE_Initialize(bootParams->vbeInfo, bootParams->vbeMode);
+    // VBE_Initialize(bootParams->vbeInfo, bootParams->vbeMode);
     
-    uint32_t root = FS_Load();
+    uint32_t root = FS_Initialize();
     Directory dir;
     FS_SetDirectory(&dir, root);
 
-    VBE_SetBG(&dir, "bgr.bin");
+    // VBE_SetBG(&dir, "bgr.bin");
 
     BlockMem_Initialize();
     
@@ -53,7 +53,6 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     GPU_Test();
 
     RTL8139_Initialize();
-goto end; 
 
     Shell_Initialize(&dir);
     Shell_Run();

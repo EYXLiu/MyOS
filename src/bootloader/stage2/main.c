@@ -49,6 +49,8 @@ void __attribute__((cdecl)) cstart(uint16_t bootDrive) {
     }
     FAT_Close(k_fd);
 
+    goto after_vbe;
+
     const int desiredWidth = 1024;
     const int desiredHeight = 768;
     const int desiredBpp = 32;
@@ -81,6 +83,9 @@ void __attribute__((cdecl)) cstart(uint16_t bootDrive) {
 
     g_BootParams.vbeInfo = info;
     g_BootParams.vbeMode = modeInfo;
+
+
+after_vbe: 
 
     KernelStart kernelStart = (KernelStart)Kernel;
     kernelStart(&g_BootParams);

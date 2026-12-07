@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #define IDE_DATA 0x1F0
+#define IDE_ERROR 0x1F1
 #define IDE_SECTOR_CNT 0x1F2
 #define IDE_LBA_LOW 0x1F3
 #define IDE_LBA_MID 0x1F4

@@ -1,0 +1,11 @@
+- remove paging since its not working
+- fix fs to be more like UNIX
+- read/write/lseek
+- global file descriptors (for now, then work on local) inodes and i-numbers
+- superblock stores inode table, which is a contiguous array where each index maps to an inode
+- make sure mmio and explicit I/O is working and DMA but i think thats fine
+- concurrency (?) and processes
+- figure out fork, dup2, pipe, 
+- i think have syscalls, exceptions, and interrupts (?) 
+- figure out threading 
+- mutexs and semaphores ewwie 
