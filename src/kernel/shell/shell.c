@@ -53,9 +53,6 @@ void Shell_Print() {
 void Shell_Initialize(Directory* dir) {
     g_Ks = KS_Init();
     g_Dir = dir;
-}
-
-void Shell_Run() {
     printf("FroggOS:%s> ", g_Dir->name);
 }
 

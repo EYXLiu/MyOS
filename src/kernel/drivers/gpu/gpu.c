@@ -21,7 +21,7 @@ void GPU_Initialize() {
         return;
     }
 
-    log_debug("GPU", "mmio = 0x%x", g_Gpu.base);
+    log_debug("GPU", "MMIO = 0x%x", g_Gpu.base);
 
     uint32_t gpu_phys = g_Gpu.base;
     uint32_t gpu_page = gpu_phys & ~(PAGE_SIZE - 1);
@@ -31,12 +31,9 @@ void GPU_Initialize() {
         gpu_page,
         PAGE_RW
     );
-    log_debug("GPU", "PCI device found!");
+
     log_debug("GPU", "Vendor: 0x%x", g_Gpu.vendor_id);
-    log_debug("GPU", "Device: 0x%x", g_Gpu.device_id);
-    log_debug("GPU", "Bus: %d", g_Gpu.bus);
-    log_debug("GPU", "Device: %d", g_Gpu.device);
-    log_debug("GPU", "Function: %d", g_Gpu.func);
+    log_debug("GPU", "MMIO mapped: phys=0x%x virt=0x%x", gpu_page, gpu_page);
 }
 
 void GPU_Test() {

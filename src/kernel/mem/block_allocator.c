@@ -71,15 +71,15 @@ void KFree(void* ptr) {
     block->free = 1;
 
     if (block->next && block->next->free) {
-        struct BlockHeader* prev = block->prev;
-        block->size += sizeof(struct BlockHeader) + block->next->size;
-        if (block->next) block->next = block->next->next;
+        struct BlockHeader* next = block->next;
+        block->size += sizeof(struct BlockHeader) + next->size;
+        block->next = next->next;
         if (block->next) block->next->prev = block;
-        block = prev;
     }
-    if (block && block->prev && block->prev->free) {
-        block->prev->size += sizeof(struct BlockHeader) + block->size;
-        block->prev->next = block->next;
-        if (block->next) block->next->prev = block->prev;
+    if (block->prev && block->prev->free) {
+        struct BlockHeader* prev = block->prev;
+        prev->size += sizeof(struct BlockHeader) + block->size;
+        prev->next = block->next;
+        if (block->next) block->next->prev = prev;
     }
 }

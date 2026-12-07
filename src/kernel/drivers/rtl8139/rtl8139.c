@@ -221,7 +221,6 @@ void RTL8139_Initialize() {
     uint8_t irq_line = irq_info & 0xFF;
 
     if (irq_line < 16) {
-        log_debug("RTL8139", "Using IRQ %u", irq_line);
         i686_IRQ_RegisterHandler(irq_line, RTL8139_IRQHandler);
         RTL8139_EnableInterrupts();
     } else {
@@ -392,46 +391,4 @@ static void WriteBE16(uint8_t *p, uint16_t value)
 {
     p[0] = (value >> 8) & 0xFF;
     p[1] = value & 0xFF;
-}
-
-void RTL8139_SendARPRequest() {
-    uint8_t packet[60] = {0};
-
-    // Ethernet header
-    for (int i = 0; i < 6; i++)
-        packet[i] = 0xFF; // Broadcast destination
-
-    memcpy(&packet[6], mac, 6);
-
-    WriteBE16(&packet[12], 0x0806); // EtherType: ARP
-
-    // ARP header
-    WriteBE16(&packet[14], 1);      // Hardware type: Ethernet
-    WriteBE16(&packet[16], 0x0800); // Protocol type: IPv4
-
-    packet[18] = 6; // Hardware address length
-    packet[19] = 4; // Protocol address length
-
-    WriteBE16(&packet[20], 1); // Operation: request
-
-    // Sender MAC
-    memcpy(&packet[22], mac, 6);
-
-    // Sender IP: 10.0.2.15
-    packet[28] = 10;
-    packet[29] = 0;
-    packet[30] = 2;
-    packet[31] = 15;
-
-    // Target MAC is already zero
-
-    // Target IP: 10.0.2.2
-    packet[38] = 10;
-    packet[39] = 0;
-    packet[40] = 2;
-    packet[41] = 2;
-
-    RTL8139_SendPacket(packet, sizeof(packet));
-
-    log_debug("RTL8139", "Sent ARP request");
 }
