@@ -2,6 +2,8 @@ MAKE = make
 SRC_DIR = src
 TOOLS_DIR = tools
 
+DEBUG = stdio # file:debug.log
+
 include make_scripts/config.mk
 
 .PHONY: all floppy kernel bootloader run mdir clean always tools_fat
@@ -88,7 +90,7 @@ log: floppy
 run: floppy
 	@qemu-system-i386 \
 		-m 512M \
-		-debugcon file:debug.log \
+		-debugcon $(DEBUG) \
 		-drive file=$(BUILD_DIR)/floppy.img,format=raw,if=floppy \
 		-drive file=$(BUILD_DIR)/hdd.img,format=raw,index=0 \
 		-drive file=$(BUILD_DIR)/hdb.img,format=raw,index=1 \
