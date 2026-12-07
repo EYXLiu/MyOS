@@ -88,7 +88,7 @@ log: floppy
 run: floppy
 	@qemu-system-i386 \
 		-m 512M \
-		-debugcon stdio \
+		-debugcon file:debug.log \
 		-drive file=$(BUILD_DIR)/floppy.img,format=raw,if=floppy \
 		-drive file=$(BUILD_DIR)/hdd.img,format=raw,index=0 \
 		-drive file=$(BUILD_DIR)/hdb.img,format=raw,index=1 \

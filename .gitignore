@@ -13,4 +13,6 @@ STAGE2_O.LIB
 *.pcap
 *.pcapng
 
+*.log
+
 make_scripts/load_fat
