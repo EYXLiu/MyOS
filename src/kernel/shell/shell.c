@@ -101,8 +101,24 @@ void Shell_Initialize(Directory* dir) {
 void Shell_Run() {
     printf("FroggOS:%s> ", g_Dir->name);
     for (;;) {
+        // atomic check and halt
+        __asm__ volatile (
+            "cli\n"
+            "cmpl $0, %0\n"
+            "je 1f\n"
+            "sti\n"
+            "jmp 2f\n"
+            "1:\n"
+            "sti\n"
+            "hlt\n"
+            "2:\n"
+            :
+            : "m"(g_Ks.len)
+            : "memory", "cc"
+        );
+
         if (g_Ks.len > 0) {
-            char c = g_Ks.string[g_Ks.len-1];
+            char c = g_Ks.string[g_Ks.len - 1];
 
             if (c == '\n' || c == '\r') {
                 KS_RemoveChar(&g_Ks);
@@ -111,6 +127,5 @@ void Shell_Run() {
                 printf("FroggOS:%s> ", g_Dir->name);
             }
         }
-
     }
 }

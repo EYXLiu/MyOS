@@ -10,4 +10,8 @@ STAGE2_O.LIB
 
 .venv
 
+*.pcap
+*.pcapng
+
 make_scripts/load_fat
+*.pcap
