@@ -43,7 +43,7 @@ void i686_IRQ_Initialize() {
     // register ISR for each IRQ
     for (int i = 0; i < 16; i++)
         i686_ISR_RegisterHandler(PIC_REMAP_OFFSET + i, i686_IRQ_Handler);
-    
+
     i686_EnableInterrupts();
 }
 

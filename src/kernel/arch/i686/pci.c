@@ -23,14 +23,13 @@ PCIDevice i686_PCI_Initialize(uint16_t vendor_id) {
                     uint8_t cap_ptr = i686_PCI_Read(bus, device, func, 0x34) & 0xFF;
                     log_debug("PCI", "Capabilities pointer = 0x%x", cap_ptr);
 
-                    uint64_t base;
                     for (int i = 0; i < 6; i++) {
                         uint32_t bar = i686_PCI_Read(bus, device, func, 0x10 + i*4);
                         if (bar == 0) continue;
 
                         if (bar & 1) {
                             // I/O BAR
-                            base = bar & ~3u;
+                            dev.base = bar & ~3u;
                             dev.bar_type = 1;
                             break;
                         }
@@ -57,13 +56,12 @@ PCIDevice i686_PCI_Initialize(uint16_t vendor_id) {
                         dev.bar_type = 0;
                         break;
                     }
-                    
+
                     dev.bus = bus;
                     dev.device = device;
                     dev.func = func;
                     dev.vendor_id = vendor;
                     dev.device_id = device_id;
-                    dev.base = base;
                     return dev;
                 }
             }

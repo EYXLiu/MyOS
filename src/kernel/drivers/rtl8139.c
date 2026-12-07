@@ -40,6 +40,9 @@
 #define RTL8139_TSD_TUN  0x00004000
 #define RTL8139_TSD_ERR  0x7F000000
 
+#define RTL8139_INT_ROK 0x0001  // Receive OK
+#define RTL8139_INT_TOK 0x0004  // Transmit OK
+
 static int tx_inflight = 0;
 
 PCIDevice g_Rtl8139;
@@ -50,14 +53,24 @@ uint32_t tx_buffer_phys;
 static uint32_t rx_offset = 0;
 uint8_t mac[6];
 
-void rtl8139_handler(uint8_t isr, uint64_t error, uint64_t irq) {
-    uint16_t status = i686_inw(g_Rtl8139.base + RTL8139_ISR);
-    i686_outw(g_Rtl8139.base + RTL8139_ISR, 0x35);
-    if (status & TOK) {
+void RTL8139_IRQHandler(Registers* regs)
+{
+    uint16_t status =
+        i686_inw(g_Rtl8139.base + RTL8139_ISR);
 
+    if (status == 0)
+        return;
+
+    // Acknowledge interrupt sources
+    i686_outw(g_Rtl8139.base + RTL8139_ISR, status);
+
+    if (status & RTL8139_INT_ROK) {
+        log_debug("RTL8139", "Packet received!");
+        RTL8139_Poll();
     }
-    if (status & ROK) {
-        printf("received\n");
+
+    if (status & RTL8139_INT_TOK) {
+        log_debug("RTL8139", "Packet transmitted!");
     }
 }
 
@@ -153,6 +166,17 @@ void RTL8139_AllocateTXBuffer()
     log_debug("RTL8139", "TX buffer allocated: phys=0x%x virt=0x%x", tx_buffer_phys, (uintptr_t)tx_buffer);
 }
 
+void RTL8139_EnableInterrupts() {
+    // Clear pending interrupts
+    i686_outw(g_Rtl8139.base + RTL8139_ISR, 0xFFFF);
+
+    // Enable Receive OK and Transmit OK
+    i686_outw(
+        g_Rtl8139.base + RTL8139_IMR,
+        RTL8139_INT_ROK | RTL8139_INT_TOK
+    );
+}
+
 void RTL8139_Initialize() {
     g_Rtl8139 = i686_PCI_Initialize(0x10EC);
 
@@ -188,8 +212,26 @@ void RTL8139_Initialize() {
     RTL8139_InitTX();
     RTL8139_InitRXTX();
 
+    uint32_t irq_info = i686_PCI_Read(
+        g_Rtl8139.bus,
+        g_Rtl8139.device,
+        g_Rtl8139.func,
+        0x3C
+    );
+
+    uint8_t irq_line = irq_info & 0xFF;
+
+    if (irq_line < 16) {
+        log_debug("RTL8139", "Using IRQ %u", irq_line);
+        i686_IRQ_RegisterHandler(irq_line, RTL8139_IRQHandler);
+        RTL8139_EnableInterrupts();
+    } else {
+        log_err("RTL8139", "Invalid IRQ line: %u", irq_line);
+        return;
+    }
+
     log_debug("RTL8139",
-        "MAC: %x:%x:%x:%x:%x:%x\n",
+        "MAC: %x:%x:%x:%x:%x:%x",
         mac[0], mac[1], mac[2],
         mac[3], mac[4], mac[5]
     );
@@ -219,7 +261,7 @@ static uint16_t RTL8139_ReadRXWord(uint32_t offset)
     return lo | (hi << 8);
 }
 
-void RTL8139_Poll(void)
+void RTL8139_Poll()
 {
     for (int i = 0; i < 32; i++)
     {
@@ -230,18 +272,15 @@ void RTL8139_Poll(void)
         uint16_t status = RTL8139_ReadRXWord(rx_offset);
         uint16_t length = RTL8139_ReadRXWord(rx_offset + 2);
 
-        if (length < 4 || length > 1536)
-        {
+        if (length < 4 || length > 1536) {
             log_err("RTL8139", "Invalid RX packet length: %u", length);
             break;
         }
 
-        if (status & ROK)
-        {
+        if (status & ROK) {
             uint16_t frame_length = length - 4;
 
-            if (frame_length >= 14)
-            {
+            if (frame_length >= 14) {
                 uint16_t ethertype =
                     (RTL8139_ReadRXByte(rx_offset + 16) << 8) |
                      RTL8139_ReadRXByte(rx_offset + 17);
@@ -253,8 +292,7 @@ void RTL8139_Poll(void)
                 );
 
                 // ARP packet
-                if (ethertype == 0x0806 && frame_length >= 42)
-                {
+                if (ethertype == 0x0806 && frame_length >= 42) {
                     uint32_t arp = rx_offset + 18;
 
                     uint16_t opcode =
@@ -267,8 +305,7 @@ void RTL8139_Poll(void)
                         sender_ip[j] =
                             RTL8139_ReadRXByte(arp + 14 + j);
 
-                    if (opcode == 2)
-                    {
+                    if (opcode == 2) {
                         log_debug(
                             "RTL8139",
                             "ARP reply from %u.%u.%u.%u",
@@ -278,15 +315,12 @@ void RTL8139_Poll(void)
                             sender_ip[3]
                         );
                     }
-                    else if (opcode == 1)
-                    {
+                    else if (opcode == 1) {
                         log_debug("RTL8139", "Received ARP request");
                     }
                 }
             }
-        }
-        else
-        {
+        } else {
             log_err("RTL8139", "RX error: status=0x%x", status);
         }
 

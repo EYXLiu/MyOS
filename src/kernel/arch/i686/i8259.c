@@ -116,7 +116,17 @@ void i8259_Mask(int irq) {
 }
 
 void i8259_Unmask(int irq) {
-    i8259_SetMask(g_PicMask & ~(1 << irq));
+    if (irq < 0 || irq >= 16)
+        return;
+
+    g_PicMask &= ~(1 << irq);
+
+    // If enabling a slave IRQ, also enable the master cascade IRQ
+    if (irq >= 8) {
+        g_PicMask &= ~(1 << 2);
+    }
+
+    i8259_SetMask(g_PicMask);
 }
 
 void i8259_SetMask(uint16_t mask) {
