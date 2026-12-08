@@ -1,5 +1,4 @@
 #include "vbe.h"
-#include <kfat/fat.h>
 #include <debug.h>
 #include <arch/i686/page.h>
 
@@ -39,12 +38,7 @@ void VBE_Initialize(VbeInfoBlock* vbeInfo, VbeModeInfo* vbeMode) {
     log_debug("VBE", "framebuffer initialized to %x, (phys %x)", FB_VIRT, modeInfo->framebuffer);
 }
 
-void VBE_SetBG(Directory* parent, const char* s) {
-    uint32_t* fb = (uint32_t*)FB_VIRT;
-    uint16_t w = modeInfo->width;
-    uint16_t h = modeInfo->height;
-    uint16_t pitch = modeInfo->pitch;
-    FS_FileRead(parent, s, fb, pitch * h);
+void VBE_SetBG(Inode* parent, const char* s) {
 }
 
 void VBE_PutP(uint32_t x, uint32_t y, uint32_t color) {

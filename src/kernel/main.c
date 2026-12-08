@@ -10,13 +10,13 @@
 #include <fat12/fat.h>
 #include <arch/i686/page.h>
 #include <arch/i686/ide.h>
-#include <kfat/fat.h>
 #include <string.h>
 #include <arch/i686/pmm.h>
 #include <kstring/string.h>
 #include <kernel/kernel.h>
 #include <drivers/vbe/vbe.h>
 #include <drivers/drivers.h>
+#include <fs/fs.h>
 
 extern uint8_t __bss_start;
 extern uint8_t __end;
@@ -42,17 +42,16 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     // VBE_Initialize(bootParams->vbeInfo, bootParams->vbeMode);
     
     uint32_t root = FS_Load();
-    Directory dir;
-    FS_SetDirectory(&dir, root);
-
     // VBE_SetBG(&dir, "bgr.bin");
 
     BlockMem_Initialize();
     
     Drivers_Initialize();
 
-    Shell_Initialize(&dir);
-    
+    Shell_Initialize();
+
+    FS_ListDirectory(root);
+
     Kernel_Run();
 
 end:
