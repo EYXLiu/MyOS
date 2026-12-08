@@ -41,7 +41,7 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     // initialize first because framebuffer is required memory
     // VBE_Initialize(bootParams->vbeInfo, bootParams->vbeMode);
     
-    uint32_t root = FS_Load();
+    uint32_t root = FS_Initialize();
     // VBE_SetBG(&dir, "bgr.bin");
 
     BlockMem_Initialize();
@@ -49,8 +49,6 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     Drivers_Initialize();
 
     Shell_Initialize();
-
-    FS_ListDirectory(root);
 
     Kernel_Run();
 

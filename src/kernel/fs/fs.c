@@ -101,7 +101,7 @@ uint32_t FS_AllocateInode(uint32_t type) {
     uint32_t total_inodes =
         g_Superblock.inode_block_count * FS_INODES_PER_BLOCK;
 
-    for (uint32_t i = 0; i < total_inodes - FS_ROOT; i++) {
+    for (uint32_t i = 1; i < total_inodes; i++) {
         Inode inode;
 
         if (!FS_ReadInode(i, &inode))
@@ -221,10 +221,10 @@ uint32_t FS_Initialize() {
     for (uint32_t i = 0; i < FS_DIRECT_BLOCKS; i++)
         root.direct[i] = FS_BLOCK_NONE;
 
+    FS_WriteInode(g_Superblock.root_inode, &root);
+
     FS_DirAddEntry(FS_ROOT, ".", FS_ROOT);
     FS_DirAddEntry(FS_ROOT, "..", FS_ROOT);
-
-    FS_WriteInode(g_Superblock.root_inode, &root);
 
     return g_Superblock.root_inode;
 }
@@ -257,6 +257,9 @@ uint32_t FS_Load() {
     }
 
     log_debug("FS", "filesystem loaded; total blocks: %u", g_Superblock.total_blocks);
+
+    log_debug("FS", "Root inode: type=%u size=%u direct[0]=%u",
+          root.type, root.size, root.direct[0]);
 
     return g_Superblock.root_inode;
 }

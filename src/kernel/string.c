@@ -23,7 +23,7 @@ int strncmp(const char* s1, const char* s2, size_t n) {
 }
 
 char* strncpy(char* dst, const char* src, size_t n) {
-    int i = 0;
+    size_t i = 0;
     while (i < n && src[i] != 0) {
         dst[i] = src[i];
         i++;

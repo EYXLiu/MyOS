@@ -57,6 +57,13 @@ typedef struct {
 #define FS_ENTRIES_PER_BLOCK (FS_BLOCK_SIZE / sizeof(DirectoryEntry))
 #define FS_TOTAL_INODES (FS_INODE_BLOCKS * FS_INODES_PER_BLOCK)
 
+typedef struct {
+    uint32_t inode;
+    uint32_t type;
+    uint32_t size;
+    char name[FS_NAME_MAX];
+} FS_DirEntryInfo;
+
 #define FS_MAX_OPEN_FILES 32
 #define FS_FD_NONE (-1)
 
@@ -93,7 +100,7 @@ bool FS_DirAddEntry(uint32_t parent_num, const char* name, uint32_t inode_num);
 uint32_t FS_CreateFile(uint32_t parent_num, const char* name);
 uint32_t FS_CreateDirectory(uint32_t parent_num, const char* name);
 
-void FS_ListDirectory(uint32_t inode_num);
+uint32_t FS_ListDirectory(uint32_t inode_num, char* output, uint32_t output_size);
 
 bool FS_WriteFile(uint32_t inode_num, const void* data, uint32_t size);
 bool FS_ReadFile(uint32_t inode_num, void* buffer, uint32_t buffer_size, uint32_t* bytes_read);
@@ -106,6 +113,8 @@ bool FS_DirRemoveEntry(uint32_t parent_num, const char* name);
 bool FS_ChangeDirectory(const char* path);
 uint32_t FS_ResolvePath(const char* path);
 uint32_t FS_GetCurrentDirectory();
+bool FS_GetCurrentPath(char* buffer, uint32_t buffer_size);
+bool FS_DeleteDirectory(uint32_t parent_num, const char* name);
 
 int32_t FS_Open(const char* path);
 bool FS_Close(int32_t fd);

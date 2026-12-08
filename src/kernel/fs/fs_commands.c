@@ -161,37 +161,70 @@ uint32_t FS_CreateDirectory(uint32_t parent_num, const char* name) {
 
     return inode_num;
 }
+uint32_t FS_ListDirectory(uint32_t inode_num, char* output, uint32_t output_size) {
+    if (!output || output_size == 0)
+        return 0;
 
-void FS_ListDirectory(uint32_t inode_num) {
+    output[0] = '\0';
+
     Inode dir;
 
     if (!FS_ReadInode(inode_num, &dir))
-        return;
+        return 0;
 
     if (dir.type != FILE_TYPE_DIR)
-        return;
+        return 0;
+
+    uint32_t used = 0;
 
     for (uint32_t i = 0; i < dir.size; i++) {
         uint32_t block_index = i / FS_ENTRIES_PER_BLOCK;
         uint32_t entry_index = i % FS_ENTRIES_PER_BLOCK;
 
         if (block_index >= FS_DIRECT_BLOCKS)
-            return;
+            break;
 
         uint32_t block = dir.direct[block_index];
 
         if (block == FS_BLOCK_NONE)
-            return;
+            break;
 
         uint8_t buffer[FS_BLOCK_SIZE];
         FS_ReadBlock(block, buffer);
 
         DirectoryEntry entry;
 
-        memcpy(&entry, buffer + entry_index * sizeof(DirectoryEntry), sizeof(DirectoryEntry));
+        memcpy(&entry,
+               buffer + entry_index * sizeof(DirectoryEntry),
+               sizeof(DirectoryEntry));
 
-        log_debug("FS", "%s (inode %u)", entry.name, entry.inode);
+        if (strncmp(entry.name, ".", 1) == 0)
+            continue;
+
+        Inode child;
+
+        if (!FS_ReadInode(entry.inode, &child))
+            continue;
+
+        uint32_t name_len = strlen(entry.name);
+
+        if (used + name_len + 2 > output_size)
+            break;
+
+        memcpy(output + used, entry.name, name_len);
+        used += name_len;
+
+        output[used++] = ' ';
+        output[used] = '\0';
+
+        if (child.type == FILE_TYPE_DIR) {
+            log_debug("FS", "[DIR] %s/", entry.name);
+        } else if (child.type == FILE_TYPE_FILE) {
+            log_debug("FS", "[FILE] %s", entry.name);
+        }
     }
+
+    return used;
 }
 
 bool FS_WriteFile(uint32_t inode_num, const void* data, uint32_t size) {
@@ -542,4 +575,147 @@ uint32_t FS_ResolvePath(const char* path) {
 
 uint32_t FS_GetCurrentDirectory() {
     return g_CurrentDirectory;
+}
+
+bool FS_GetCurrentPath(char* buffer, uint32_t buffer_size) {
+    if (!buffer || buffer_size == 0)
+        return false;
+
+    char names[32][FS_NAME_MAX] = {0};
+    uint32_t depth = 0;
+
+    uint32_t current = FS_GetCurrentDirectory();
+
+    while (current != FS_ROOT) {
+        if (depth >= 32)
+            return false;
+
+        Inode current_inode;
+
+        if (!FS_ReadInode(current, &current_inode))
+            return false;
+
+        if (current_inode.type != FILE_TYPE_DIR)
+            return false;
+
+        uint32_t parent = FS_DirLookup(current, "..");
+
+        if (parent == FS_INODE_NONE || parent == current)
+            return false;
+
+        Inode parent_inode;
+
+        if (!FS_ReadInode(parent, &parent_inode))
+            return false;
+
+        bool found = false;
+
+        for (uint32_t i = 0; i < parent_inode.size; i++) {
+            uint32_t block_index =
+                i / (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
+
+            uint32_t entry_index =
+                i % (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
+
+            if (block_index >= FS_DIRECT_BLOCKS)
+                return false;
+
+            uint32_t block = parent_inode.direct[block_index];
+
+            if (block == FS_BLOCK_NONE)
+                return false;
+
+            uint8_t block_buffer[FS_BLOCK_SIZE];
+            FS_ReadBlock(block, block_buffer);
+
+            DirectoryEntry* entry = (DirectoryEntry*)(
+                block_buffer + entry_index * sizeof(DirectoryEntry)
+            );
+
+            if (entry->inode == current &&
+                strncmp(entry->name, ".", FS_NAME_MAX) != 0 &&
+                strncmp(entry->name, "..", FS_NAME_MAX) != 0) {
+
+                strncpy(names[depth], entry->name, FS_NAME_MAX);
+                names[depth][FS_NAME_MAX - 1] = '\0';
+
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
+            return false;
+
+        depth++;
+        current = parent;
+    }
+    
+    uint32_t pos = 0;
+
+    if (buffer_size < 2)
+        return false;
+
+    buffer[pos++] = '/';
+
+    for (int i = (int)depth - 1; i >= 0; i--) {
+        uint32_t len = strlen(names[i]);
+
+        if (pos + len + (i > 0 ? 1 : 0) >= buffer_size)
+            return false;
+
+        memcpy(buffer + pos, names[i], len);
+        pos += len;
+
+        if (i > 0)
+            buffer[pos++] = '/';
+    }
+
+    buffer[pos] = '\0';
+
+    return true;
+}
+
+bool FS_DeleteDirectory(uint32_t parent_num, const char* name) {
+    uint32_t inode_num = FS_DirLookup(parent_num, name);
+
+    if (inode_num == FS_INODE_NONE) {
+        log_err("FS", "Directory not found: %s", name);
+        return false;
+    }
+
+    if (inode_num == 0)
+        return false;
+
+    Inode inode;
+
+    if (!FS_ReadInode(inode_num, &inode))
+        return false;
+
+    if (inode.type != FILE_TYPE_DIR)
+        return false;
+
+    if (inode.size > 2) {
+        log_err("FS", "Directory is not empty: %s", name);
+        return false;
+    }
+
+    if (!FS_DirRemoveEntry(parent_num, name))
+        return false;
+
+    for (uint32_t i = 0; i < FS_DIRECT_BLOCKS; i++) {
+        if (inode.direct[i] != FS_BLOCK_NONE) {
+            if (!FS_FreeBlock(inode.direct[i])) {
+                log_err("FS", "Failed to free directory block");
+                return false;
+            }
+        }
+    }
+
+    if (!FS_FreeInode(inode_num)) {
+        log_err("FS", "Failed to free directory inode");
+        return false;
+    }
+
+    return true;
 }

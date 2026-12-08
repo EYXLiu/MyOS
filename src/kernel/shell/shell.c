@@ -1,23 +1,28 @@
+
 #include "shell.h"
+#include "shell_commands.h"
+
 #include <stdio.h>
-#include <arch/i686/irq.h>
 #include <string.h>
-#include <kstring/string.h>
 #include <stdbool.h>
-#include <drivers/timer/pit.h>
+#include <stdint.h>
+#include <kstring/string.h>
+
+#define SHELL_PROMPT "FroggOS> "
+#define SHELL_INPUT_MAX 256
 
 static KString g_Ks;
 
-void Shell_Initialize() {
+void Shell_Initialize(void) {
     g_Ks = KS_Init();
-    printf("FroggOS:%s> ", "test");
+    printf(SHELL_PROMPT);
 }
 
 void Shell_KeyboardInput(char c) {
     if (c == '\b') {
         if (g_Ks.len > 0) {
             KS_RemoveChar(&g_Ks);
-            printf("%c", c);
+            printf("\b");
         }
         return;
     }
@@ -25,11 +30,19 @@ void Shell_KeyboardInput(char c) {
     if (c == '\n' || c == '\r') {
         printf("\n");
 
-        KS_ClearString(&g_Ks);
+        if (g_Ks.len > 0)
+            Shell_Execute(g_Ks.string);
 
-        printf("FroggOS:%s> ", "test");
+        KS_ClearString(&g_Ks);
+        printf(SHELL_PROMPT);
         return;
     }
+
+    if (g_Ks.len >= SHELL_INPUT_MAX - 1)
+        return;
+
+    if (c < 32 || c > 126)
+        return;
 
     KS_AppendChar(&g_Ks, c);
     printf("%c", c);
