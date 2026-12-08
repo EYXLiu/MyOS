@@ -12,23 +12,29 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] i686 I/O
   - [x] PCI
 - **Memory**  
-  - [x] Paging (Mostly, need to bug test)  
+  - [x] Paging
   - [x] Memory allocation 
   - [x] Strings (in memory)
-  - [ ] Garbage collector/memory scanner
 - **Standard Library**
   - [x] stdio.h 
   - [x] string.h 
   - [x] memory.h  
 - **Debugging**
   - [x] Logging 
+  - [x] Kernel Panic Handler
 - **Drivers**
   - [x] IDE
-  - [ ] RTL8139
+  - [x] RTL8139
+  - [x] GPU
 - **File System**
-  - [x] Basic file system (based off of FAT)
+  - [x] Unix -like File System
+    - [x] Inodes
+    - [x] Directories
+    - [x] File Descriptor Table
+    - [x] File read/write
+    - [ ] Hard links
   - [x] Hard drive read/write  
-  - [x] MCopy from external files  
+  - [x] MCopy from external files 
 - **Shell**
   - [x] Shell parsing 
   - Shell commands 
@@ -41,19 +47,41 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
     - [x] rmdir 
     - [x] mkfile
     - [x] rmfile
+    - [x] ls
+    - [x] pwd
+    - [x] time
     - [ ] curl
 - **Networking**
-  - [ ] IPv4 
-  - [ ] TCP 
-  - [ ] SSH  
-- **User Applications**
-  - [ ] Vim
-  - [ ] doom
-- **Visuals**
-  - [x] Basic VGA (turned off for now)  
-  - Actual VGA  
-    - [x] setting up background (breaks the shell)  
-    - [ ] proper VGA (requires paging)  
+  - [ ] Ethernet
+  - [ ] ARP
+  - [ ] IPv4
+  - [ ] ICMP
+  - [ ] UDP
+  - [ ] TCP
+  - [ ] DNS
+  - [ ] Socket API
+  - [ ] HTTP Client (curl)
+  - [ ] SSH (?) hard
+- **Multitasking**
+  - [ ] Tasks
+  - [ ] Kernel Stacks
+  - [ ] Context Switching
+  - [ ] Scheduler
+  - [ ] Timer Interrupts
+  - [ ] Sychronization
+  - [ ] Multithreading
+  - [ ] Mutex/Semaphore/Conditionals
+- **Graphics**
+  - [ ] VBE Mode (Need to fix)
+  - [ ] Framebuffer
+  - [ ] Graphics
+- **User Mode**
+  - [ ] TSS
+  - [ ] Ring 3
+  - [ ] System calls
+  - [ ] User/kernel memory protection
+  - [ ] ELF loader
+  - [ ] User applications
 - **Emulators**
   - [x] QEMU
   - [ ] GDB (need to change from .img to .elf)
@@ -64,6 +92,7 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
 - `option control 2` for Monitor console <br/>
   - `xp /128bx 0x7e00` to check buffer <br/>
 - `option control 1` to switch back <br/>
+- `cmd a` then `ctrl c` to exit from terminal <br/> 
 
 ## To compile for MacOS
 #### Requirements <br/>
