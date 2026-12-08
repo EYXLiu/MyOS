@@ -147,11 +147,7 @@ static int add_directory_entry(FILE* f, uint32_t directory_inode, const char* na
     entry.inode = target_inode;
     memcpy(entry.name, name, name_len);
 
-    memcpy(
-        buffer + entry_index * sizeof(DirectoryEntry),
-        &entry,
-        sizeof(DirectoryEntry)
-    );
+    memcpy(buffer + entry_index * sizeof(DirectoryEntry), &entry, sizeof(DirectoryEntry));
 
     write_block(f, block, buffer);
 
@@ -270,21 +266,13 @@ int main() {
 
         uint8_t buffer[FS_BLOCK_SIZE];
 
-        memcpy(
-            buffer,
-            &inodes[i * FS_INODES_PER_BLOCK],
-            FS_BLOCK_SIZE
-        );
+        memcpy(buffer, &inodes[i * FS_INODES_PER_BLOCK], FS_BLOCK_SIZE);
 
         write_block(f, FS_INODE_LBA + i, buffer);
     }
 
     for (uint32_t i = 0; i < FS_BAT_BLOCKS; i++) {
-        write_block(
-            f,
-            FS_BAT_LBA + i,
-            bat + i * FS_BLOCK_SIZE
-        );
+        write_block(f, FS_BAT_LBA + i, bat + i * FS_BLOCK_SIZE);
     }
 
     Superblock sb = {0};
@@ -299,11 +287,7 @@ int main() {
 
     uint8_t superblock_buffer[FS_BLOCK_SIZE] = {0};
 
-    memcpy(
-        superblock_buffer,
-        &sb,
-        sizeof(sb)
-    );
+    memcpy(superblock_buffer, &sb, sizeof(sb));
 
     write_block(f, FS_SUPERBLOCK_LBA, superblock_buffer);
 
@@ -322,8 +306,7 @@ int main() {
     printf("Used blocks:  %u\n", used);
     printf("Free blocks:  %u\n", FS_TOTAL_BLOCKS - used);
     printf("Used space:   %u bytes\n", used * FS_BLOCK_SIZE);
-    printf("f size:   %u bytes\n",
-           FS_TOTAL_BLOCKS * FS_BLOCK_SIZE);
+    printf("f size:   %u bytes\n", FS_TOTAL_BLOCKS * FS_BLOCK_SIZE);
 
     fclose(f);
 
