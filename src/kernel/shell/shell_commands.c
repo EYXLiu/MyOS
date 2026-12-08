@@ -62,7 +62,10 @@ void Shell_LS(void) {
 
     FS_ListDirectory(FS_GetCurrentDirectory(), listing, sizeof(listing));
 
-    printf("%s\n", listing);
+    printf("%s", listing);
+
+    if (listing[0] != '\0')
+        printf("\n");
 }
 
 void Shell_PWD(void) {

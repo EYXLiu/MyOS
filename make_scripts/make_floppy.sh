@@ -32,5 +32,6 @@ printf "%x" ${STAGE2_SECTORS} | xxd -r -p | dd of=$TARGET conv=notrunc bs=1 seek
 mcopy -i "$TARGET" "${BUILD_DIR}/kernel.bin" "::kernel.bin"
 
 # create fat system
-gcc -o make_scripts/load_fat make_scripts/load_fat.c
+gcc -o make_scripts/load_fs make_scripts/load_fs.c
+./make_scripts/load_fs 
 # mcopy -i "$TARGET" "${SOURCE_DIR}/bgr2.bgra" "::bgr.bin"
