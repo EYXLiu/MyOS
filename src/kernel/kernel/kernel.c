@@ -5,8 +5,7 @@
 #include <shell/shell.h>
 #include <arch/i686/io.h>
 
-void Kernel_Run(void)
-{
+void Kernel_Run(void) {
     KernelEvent event;
 
     for (;;) {

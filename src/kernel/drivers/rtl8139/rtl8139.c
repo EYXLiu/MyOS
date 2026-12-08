@@ -55,9 +55,7 @@ uint8_t mac[6];
 
 void RTL8139_IRQHandler(Registers* regs)
 {
-    uint16_t status = i686_inw(
-        g_Rtl8139.base + RTL8139_ISR
-    );
+    uint16_t status = i686_inw(g_Rtl8139.base + RTL8139_ISR);
 
     if (status == 0)
         return;
@@ -65,7 +63,12 @@ void RTL8139_IRQHandler(Registers* regs)
     // Acknowledge the interrupt
     i686_outw(g_Rtl8139.base + RTL8139_ISR, status);
 
+    if (status & RTL8139_INT_TOK) {
+        log_debug("RTL8139", "packet sent");
+    }
+
     if (status & RTL8139_INT_ROK) {
+        log_debug("RTL8139", "packet received");
         Event_Push((KernelEvent) {
             .type = EVENT_NETWORK_RX,
             .data = 0
@@ -86,8 +89,7 @@ void RTL8139_InitRX() {
     rx_offset = 0;
 }
 
-void RTL8139_InitTX(void)
-{
+void RTL8139_InitTX(void) {
     i686_outl(g_Rtl8139.base + RTL8139_TX_ADDR0, tx_buffer_phys);
 }
 
@@ -121,11 +123,7 @@ void RTL8139_AllocateRXBuffer() {
     }
 
     for (int i = 0; i < RTL8139_RX_PAGES; i++) {
-        i686_Page_Map(
-            RTL8139_RX_VIRT + i * PAGE_SIZE,
-            rx_buffer_phys + i * PAGE_SIZE,
-            PAGE_PRESENT | PAGE_RW
-        );
+        i686_Page_Map(RTL8139_RX_VIRT + i * PAGE_SIZE, rx_buffer_phys + i * PAGE_SIZE, PAGE_PRESENT | PAGE_RW);
     }
 
     rx_buffer = (uint8_t*)RTL8139_RX_VIRT;
@@ -134,29 +132,19 @@ void RTL8139_AllocateRXBuffer() {
 
     rx_offset = 0;
 
-    log_debug("RTL8139",
-        "RX buffer allocated: phys=0x%x virt=0x%x",
-        rx_buffer_phys,
-        (uintptr_t)rx_buffer
-    );
+    log_debug("RTL8139", "RX buffer allocated: phys=0x%x virt=0x%x", rx_buffer_phys, (uintptr_t)rx_buffer);
 }
 
-void RTL8139_AllocateTXBuffer()
-{
+void RTL8139_AllocateTXBuffer() {
     tx_buffer_phys = i686_PMM_AllocPages(1);
 
-    if (tx_buffer_phys == 0xFFFFFFFF)
-    {
+    if (tx_buffer_phys == 0xFFFFFFFF) {
         log_err("RTL8139", "TX allocation failed");
         tx_buffer = NULL;
         return;
     }
 
-    i686_Page_Map(
-        RTL8139_TX_VIRT,
-        tx_buffer_phys,
-        PAGE_PRESENT | PAGE_RW
-    );
+    i686_Page_Map(RTL8139_TX_VIRT, tx_buffer_phys, PAGE_PRESENT | PAGE_RW);
 
     tx_buffer = (uint8_t *)RTL8139_TX_VIRT;
 
@@ -170,10 +158,7 @@ void RTL8139_EnableInterrupts() {
     i686_outw(g_Rtl8139.base + RTL8139_ISR, 0xFFFF);
 
     // Enable Receive OK and Transmit OK
-    i686_outw(
-        g_Rtl8139.base + RTL8139_IMR,
-        RTL8139_INT_ROK | RTL8139_INT_TOK
-    );
+    i686_outw(g_Rtl8139.base + RTL8139_IMR, RTL8139_INT_ROK | RTL8139_INT_TOK);
 }
 
 void RTL8139_Initialize() {
@@ -211,12 +196,7 @@ void RTL8139_Initialize() {
     RTL8139_InitTX();
     RTL8139_InitRXTX();
 
-    uint32_t irq_info = i686_PCI_Read(
-        g_Rtl8139.bus,
-        g_Rtl8139.device,
-        g_Rtl8139.func,
-        0x3C
-    );
+    uint32_t irq_info = i686_PCI_Read(g_Rtl8139.bus, g_Rtl8139.device, g_Rtl8139.func, 0x3C);
 
     uint8_t irq_line = irq_info & 0xFF;
 
@@ -228,31 +208,24 @@ void RTL8139_Initialize() {
         return;
     }
 
-    log_debug("RTL8139",
-        "MAC: %x:%x:%x:%x:%x:%x",
-        mac[0], mac[1], mac[2],
-        mac[3], mac[4], mac[5]
-    );
+    log_debug("RTL8139", "MAC: %x:%x:%x:%x:%x:%x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 }
 
 void RTL8139_Reset() {
     i686_outb(g_Rtl8139.base + RTL8139_CMD, 0x10);
 
     uint32_t timeout = 1000000;
-    while ((i686_inb(g_Rtl8139.base + RTL8139_CMD) & 0x10) &&
-           timeout--);
+    while ((i686_inb(g_Rtl8139.base + RTL8139_CMD) & 0x10) && timeout--);
 
     if (timeout == 0)
         log_err("RTL8139", "Reset timed out");
 }
 
-static uint8_t RTL8139_ReadRXByte(uint32_t offset)
-{
+static uint8_t RTL8139_ReadRXByte(uint32_t offset) {
     return rx_buffer[offset % RTL8139_RX_BUFFER_SIZE];
 }
 
-static uint16_t RTL8139_ReadRXWord(uint32_t offset)
-{
+static uint16_t RTL8139_ReadRXWord(uint32_t offset) {
     uint16_t lo = RTL8139_ReadRXByte(offset);
     uint16_t hi = RTL8139_ReadRXByte(offset + 1);
 
@@ -277,39 +250,23 @@ void RTL8139_Poll() {
             uint16_t frame_length = length - 4;
 
             if (frame_length >= 14) {
-                uint16_t ethertype =
-                    (RTL8139_ReadRXByte(rx_offset + 16) << 8) |
-                     RTL8139_ReadRXByte(rx_offset + 17);
+                uint16_t ethertype = (RTL8139_ReadRXByte(rx_offset + 16) << 8) | RTL8139_ReadRXByte(rx_offset + 17);
 
-                log_debug("RTL8139",
-                    "Received Ethernet frame: length=%u ethertype=0x%x",
-                    frame_length,
-                    ethertype
-                );
+                log_debug("RTL8139", "Received Ethernet frame: length=%u ethertype=0x%x", frame_length, ethertype);
 
                 // ARP packet
                 if (ethertype == 0x0806 && frame_length >= 42) {
                     uint32_t arp = rx_offset + 18;
 
-                    uint16_t opcode =
-                        (RTL8139_ReadRXByte(arp + 6) << 8) |
-                         RTL8139_ReadRXByte(arp + 7);
+                    uint16_t opcode = (RTL8139_ReadRXByte(arp + 6) << 8) | RTL8139_ReadRXByte(arp + 7);
 
                     uint8_t sender_ip[4];
 
                     for (int j = 0; j < 4; j++)
-                        sender_ip[j] =
-                            RTL8139_ReadRXByte(arp + 14 + j);
+                        sender_ip[j] = RTL8139_ReadRXByte(arp + 14 + j);
 
                     if (opcode == 2) {
-                        log_debug(
-                            "RTL8139",
-                            "ARP reply from %u.%u.%u.%u",
-                            sender_ip[0],
-                            sender_ip[1],
-                            sender_ip[2],
-                            sender_ip[3]
-                        );
+                        log_debug( "RTL8139", "ARP reply from %u.%u.%u.%u", sender_ip[0], sender_ip[1], sender_ip[2], sender_ip[3]);
                     }
                     else if (opcode == 1) {
                         log_debug("RTL8139", "Received ARP request");
@@ -325,10 +282,7 @@ void RTL8139_Poll() {
         rx_offset %= RTL8139_RX_BUFFER_SIZE;
 
         // Tell the NIC we've consumed this packet
-        i686_outw(
-            g_Rtl8139.base + RTL8139_RX_RD_PTR,
-            (uint16_t)(rx_offset - 16)
-        );
+        i686_outw(g_Rtl8139.base + RTL8139_RX_RD_PTR, (uint16_t)(rx_offset - 16));
     }
 }
 
@@ -338,31 +292,23 @@ void RTL8139_SendPacket(const uint8_t *data, uint16_t length)
         return;
 
     // Wait for the previous transmission to finish
-    if (tx_inflight)
-    {
+    if (tx_inflight) {
         uint32_t status = 0;
         uint32_t timeout = 1000000;
 
-        while (timeout--)
-        {
-            status = i686_inl(
-                g_Rtl8139.base + RTL8139_TX_STATUS0
-            );
+        while (timeout--) {
+            status = i686_inl(g_Rtl8139.base + RTL8139_TX_STATUS0);
 
-            if (status & (RTL8139_TSD_TOK |
-                          RTL8139_TSD_TUN |
-                          RTL8139_TSD_ERR))
+            if (status & (RTL8139_TSD_TOK | RTL8139_TSD_TUN | RTL8139_TSD_ERR))
                 break;
         }
 
-        if (timeout == 0)
-        {
+        if (timeout == 0) {
             log_err("RTL8139", "TX timeout");
             return;
         }
 
-        if (!(status & RTL8139_TSD_TOK))
-        {
+        if (!(status & RTL8139_TSD_TOK)) {
             log_err("RTL8139", "TX failed: status=0x%x", status);
             tx_inflight = 0;
             return;
@@ -387,8 +333,7 @@ void RTL8139_SendPacket(const uint8_t *data, uint16_t length)
     tx_inflight = 1;
 }
 
-static void WriteBE16(uint8_t *p, uint16_t value)
-{
+static void WriteBE16(uint8_t *p, uint16_t value) {
     p[0] = (value >> 8) & 0xFF;
     p[1] = value & 0xFF;
 }

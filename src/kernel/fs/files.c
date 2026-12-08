@@ -58,13 +58,7 @@ int32_t FS_Read(int32_t fd, void* buffer, uint32_t size) {
 
     uint32_t bytes_read = 0;
 
-    if (!FS_ReadFileAt(
-        file->inode,
-        file->position,
-        buffer,
-        size,
-        &bytes_read
-    )) {
+    if (!FS_ReadFileAt(file->inode, file->position, buffer, size, &bytes_read)) {
         return -1;
     }
 
@@ -154,11 +148,7 @@ int32_t FS_Write(int32_t fd, const void* data, uint32_t size) {
         if (amount > remaining)
             amount = remaining;
 
-        memcpy(
-            block_buffer + block_offset,
-            (const uint8_t*)data + written,
-            amount
-        );
+        memcpy(block_buffer + block_offset, (const uint8_t*)data + written, amount);
 
         FS_WriteBlock(block, block_buffer);
 

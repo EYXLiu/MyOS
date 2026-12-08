@@ -196,8 +196,7 @@ void Shell_Execute(const char* command) {
     memcpy(g_CommandBuffer, command, len + 1);
 
     char* argv[SHELL_MAX_ARGS];
-    int argc = Shell_ParseArguments(
-        g_CommandBuffer, argv, SHELL_MAX_ARGS);
+    int argc = Shell_ParseArguments(g_CommandBuffer, argv, SHELL_MAX_ARGS);
 
     if (argc == 0)
         return;

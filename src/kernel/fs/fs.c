@@ -98,8 +98,7 @@ uint32_t FS_AllocateInode(uint32_t type) {
     if (type != FILE_TYPE_FILE && type != FILE_TYPE_DIR)
         return FS_INODE_NONE;
 
-    uint32_t total_inodes =
-        g_Superblock.inode_block_count * FS_INODES_PER_BLOCK;
+    uint32_t total_inodes = g_Superblock.inode_block_count * FS_INODES_PER_BLOCK;
 
     for (uint32_t i = 1; i < total_inodes; i++) {
         Inode inode;
@@ -258,8 +257,7 @@ uint32_t FS_Load() {
 
     log_debug("FS", "filesystem loaded; total blocks: %u", g_Superblock.total_blocks);
 
-    log_debug("FS", "Root inode: type=%u size=%u direct[0]=%u",
-          root.type, root.size, root.direct[0]);
+    log_debug("FS", "Root inode: type=%u size=%u direct[0]=%u", root.type, root.size, root.direct[0]);
 
     return g_Superblock.root_inode;
 }

@@ -46,9 +46,7 @@ void Keyboard_Process(uint8_t scancode) {
     if (scancode >= KEYBOARD_LAYOUT_SIZE)
         return;
 
-    char c = g_ShiftPressed
-        ? kbd_US_shift[scancode]
-        : kbd_US[scancode];
+    char c = g_ShiftPressed ? kbd_US_shift[scancode] : kbd_US[scancode];
 
     if (c)
         Shell_KeyboardInput(c);

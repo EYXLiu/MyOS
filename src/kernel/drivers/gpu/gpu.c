@@ -26,11 +26,7 @@ void GPU_Initialize() {
     uint32_t gpu_phys = g_Gpu.base;
     uint32_t gpu_page = gpu_phys & ~(PAGE_SIZE - 1);
 
-    i686_Page_MMIO(
-        gpu_page,
-        gpu_page,
-        PAGE_RW
-    );
+    i686_Page_MMIO(gpu_page, gpu_page, PAGE_RW);
 
     log_debug("GPU", "Vendor: 0x%x", g_Gpu.vendor_id);
     log_debug("GPU", "MMIO mapped: phys=0x%x virt=0x%x", gpu_page, gpu_page);

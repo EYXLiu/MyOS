@@ -471,20 +471,16 @@ bool FS_DirRemoveEntry(uint32_t parent_num, const char* name) {
         FS_ReadBlock(block, buffer);
 
         DirectoryEntry entry;
-        memcpy(&entry,
-               buffer + entry_index * sizeof(DirectoryEntry),
-               sizeof(DirectoryEntry));
+        memcpy(&entry, buffer + entry_index * sizeof(DirectoryEntry), sizeof(DirectoryEntry));
 
         if (entry.inode != target_inode ||
             strncmp(entry.name, name, FS_NAME_MAX) != 0)
             continue;
 
         if (i != last_index) {
-            uint32_t last_block_index =
-                last_index / FS_ENTRIES_PER_BLOCK;
+            uint32_t last_block_index = last_index / FS_ENTRIES_PER_BLOCK;
 
-            uint32_t last_entry_index =
-                last_index % FS_ENTRIES_PER_BLOCK;
+            uint32_t last_entry_index = last_index % FS_ENTRIES_PER_BLOCK;
 
             uint32_t last_block = parent.direct[last_block_index];
 
@@ -493,12 +489,9 @@ bool FS_DirRemoveEntry(uint32_t parent_num, const char* name) {
 
             DirectoryEntry last_entry;
 
-            memcpy(&last_entry,
-                   last_buffer + last_entry_index * sizeof(DirectoryEntry),
-                   sizeof(DirectoryEntry));
+            memcpy(&last_entry, last_buffer + last_entry_index * sizeof(DirectoryEntry), sizeof(DirectoryEntry));
 
-            memcpy(buffer + entry_index * sizeof(DirectoryEntry),
-                   &last_entry, sizeof(DirectoryEntry));
+            memcpy(buffer + entry_index * sizeof(DirectoryEntry), &last_entry, sizeof(DirectoryEntry));
 
             FS_WriteBlock(block, buffer);
         }
@@ -611,11 +604,9 @@ bool FS_GetCurrentPath(char* buffer, uint32_t buffer_size) {
         bool found = false;
 
         for (uint32_t i = 0; i < parent_inode.size; i++) {
-            uint32_t block_index =
-                i / (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
+            uint32_t block_index = i / (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
 
-            uint32_t entry_index =
-                i % (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
+            uint32_t entry_index = i % (FS_BLOCK_SIZE / sizeof(DirectoryEntry));
 
             if (block_index >= FS_DIRECT_BLOCKS)
                 return false;
@@ -650,7 +641,7 @@ bool FS_GetCurrentPath(char* buffer, uint32_t buffer_size) {
         depth++;
         current = parent;
     }
-    
+
     uint32_t pos = 0;
 
     if (buffer_size < 2)
