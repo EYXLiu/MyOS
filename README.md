@@ -39,7 +39,7 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] Shell parsing 
   - Shell commands 
     - [x] help 
-    - [x] ping (froggo) 
+    - [x] froggo 
     - [x] clear 
     - [x] echo 
     - [x] cat  
