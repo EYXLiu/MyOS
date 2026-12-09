@@ -7,6 +7,7 @@
 #include <arch/i686/irq.h>
 #include <arch/i686/pmm.h>
 #include <arch/i686/page.h>
+#include <net/ethernet/ethernet.h>
 
 #define RTL8139_MAC 0x00
 #define RTL8139_MAR 0x08
@@ -43,7 +44,7 @@
 #define RTL8139_INT_ROK 0x0001  // Receive OK
 #define RTL8139_INT_TOK 0x0004  // Transmit OK
 
-static int tx_inflight = 0;
+static uint8_t tx_slot = 0;
 
 PCIDevice g_Rtl8139;
 uint8_t* rx_buffer;
@@ -52,9 +53,9 @@ uint8_t* tx_buffer;
 uint32_t tx_buffer_phys;
 static uint32_t rx_offset = 0;
 uint8_t mac[6];
+static uint8_t rx_frame_scratch[1536];
 
-void RTL8139_IRQHandler(Registers* regs)
-{
+void RTL8139_IRQHandler(Registers* regs) {
     uint16_t status = i686_inw(g_Rtl8139.base + RTL8139_ISR);
 
     if (status == 0)
@@ -63,12 +64,12 @@ void RTL8139_IRQHandler(Registers* regs)
     // Acknowledge the interrupt
     i686_outw(g_Rtl8139.base + RTL8139_ISR, status);
 
+    // packet sent
     if (status & RTL8139_INT_TOK) {
-        log_debug("RTL8139", "packet sent");
     }
 
+    // packet received
     if (status & RTL8139_INT_ROK) {
-        log_debug("RTL8139", "packet received");
         Event_Push((KernelEvent) {
             .type = EVENT_NETWORK_RX,
             .data = 0
@@ -89,8 +90,10 @@ void RTL8139_InitRX() {
     rx_offset = 0;
 }
 
-void RTL8139_InitTX(void) {
-    i686_outl(g_Rtl8139.base + RTL8139_TX_ADDR0, tx_buffer_phys);
+void RTL8139_InitTX() {
+    for (int i = 0; i < RTL8139_TX_SLOTS; i++) {
+        i686_outl(g_Rtl8139.base + RTL8139_TX_ADDR0 + (i * 4), tx_buffer_phys);
+    }
 }
 
 void RTL8139_SetImrIsr() {
@@ -232,16 +235,17 @@ static uint16_t RTL8139_ReadRXWord(uint32_t offset) {
     return lo | (hi << 8);
 }
 
-void RTL8139_Poll() {
+void RTL8139_Poll(void) {
     for (int i = 0; i < 32; i++) {
-        // Check whether the receive buffer is empty
+
+        // Check whether the receive ring is empty
         if (i686_inb(g_Rtl8139.base + RTL8139_CMD) & 0x01)
             break;
 
         uint16_t status = RTL8139_ReadRXWord(rx_offset);
         uint16_t length = RTL8139_ReadRXWord(rx_offset + 2);
 
-        if (length < 4 || length > 1536) {
+        if (length < 4 || length > sizeof(rx_frame_scratch)) {
             log_err("RTL8139", "Invalid RX packet length: %u", length);
             break;
         }
@@ -249,29 +253,14 @@ void RTL8139_Poll() {
         if (status & ROK) {
             uint16_t frame_length = length - 4;
 
+            // Copy the Ethernet frame, handling ring wraparound
+            for (uint16_t j = 0; j < frame_length; j++) {
+                rx_frame_scratch[j] =
+                    RTL8139_ReadRXByte(rx_offset + 4 + j);
+            }
+
             if (frame_length >= 14) {
-                uint16_t ethertype = (RTL8139_ReadRXByte(rx_offset + 16) << 8) | RTL8139_ReadRXByte(rx_offset + 17);
-
-                log_debug("RTL8139", "Received Ethernet frame: length=%u ethertype=0x%x", frame_length, ethertype);
-
-                // ARP packet
-                if (ethertype == 0x0806 && frame_length >= 42) {
-                    uint32_t arp = rx_offset + 18;
-
-                    uint16_t opcode = (RTL8139_ReadRXByte(arp + 6) << 8) | RTL8139_ReadRXByte(arp + 7);
-
-                    uint8_t sender_ip[4];
-
-                    for (int j = 0; j < 4; j++)
-                        sender_ip[j] = RTL8139_ReadRXByte(arp + 14 + j);
-
-                    if (opcode == 2) {
-                        log_debug( "RTL8139", "ARP reply from %u.%u.%u.%u", sender_ip[0], sender_ip[1], sender_ip[2], sender_ip[3]);
-                    }
-                    else if (opcode == 1) {
-                        log_debug("RTL8139", "Received ARP request");
-                    }
-                }
+                Ethernet_Receive(rx_frame_scratch, frame_length);
             }
         } else {
             log_err("RTL8139", "RX error: status=0x%x", status);
@@ -286,36 +275,11 @@ void RTL8139_Poll() {
     }
 }
 
-void RTL8139_SendPacket(const uint8_t *data, uint16_t length)
-{
+
+
+void RTL8139_SendPacket(const uint8_t *data, uint16_t length) {
     if (!data || !tx_buffer || length == 0 || length > 1536)
         return;
-
-    // Wait for the previous transmission to finish
-    if (tx_inflight) {
-        uint32_t status = 0;
-        uint32_t timeout = 1000000;
-
-        while (timeout--) {
-            status = i686_inl(g_Rtl8139.base + RTL8139_TX_STATUS0);
-
-            if (status & (RTL8139_TSD_TOK | RTL8139_TSD_TUN | RTL8139_TSD_ERR))
-                break;
-        }
-
-        if (timeout == 0) {
-            log_err("RTL8139", "TX timeout");
-            return;
-        }
-
-        if (!(status & RTL8139_TSD_TOK)) {
-            log_err("RTL8139", "TX failed: status=0x%x", status);
-            tx_inflight = 0;
-            return;
-        }
-
-        tx_inflight = 0;
-    }
 
     memcpy(tx_buffer, data, length);
 
@@ -324,16 +288,49 @@ void RTL8139_SendPacket(const uint8_t *data, uint16_t length)
     if (tx_length > length)
         memset(tx_buffer + length, 0, tx_length - length);
 
-    // Start transmission using descriptor 0
-    i686_outl(
-        g_Rtl8139.base + RTL8139_TX_STATUS0,
-        tx_length
-    );
+    uint16_t tsd = RTL8139_TX_STATUS0 + (tx_slot * 4);
 
-    tx_inflight = 1;
+    // Start transmission on the current descriptor
+    i686_outl(g_Rtl8139.base + tsd, tx_length);
+
+    // Wait for completion before reusing the shared buffer
+    uint32_t status = 0;
+    int completed = 0;
+
+    for (uint32_t i = 0; i < 1000000; i++) {
+        status = i686_inl(g_Rtl8139.base + tsd);
+
+        if (status & (RTL8139_TSD_TOK |
+                      RTL8139_TSD_TUN |
+                      RTL8139_TSD_ERR)) {
+            completed = 1;
+            break;
+        }
+    }
+
+    if (!completed) {
+        log_err("RTL8139", "TX timeout on descriptor %u: 0x%x",
+                tx_slot, status);
+        return;
+    }
+
+    if (!(status & RTL8139_TSD_TOK)) {
+        log_err("RTL8139", "TX failed on descriptor %u: 0x%x",
+                tx_slot, status);
+    } else {
+        log_debug("RTL8139", "TX complete on descriptor %u",
+                  tx_slot);
+    }
+
+    tx_slot = (tx_slot + 1) % RTL8139_TX_SLOTS;
 }
+
 
 static void WriteBE16(uint8_t *p, uint16_t value) {
     p[0] = (value >> 8) & 0xFF;
     p[1] = value & 0xFF;
+}
+
+void RTL8139_GetMAC(uint8_t mac_out[6]) {
+    memcpy(mac_out, mac, 6);
 }

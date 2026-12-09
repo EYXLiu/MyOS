@@ -10,13 +10,16 @@
 #include <fat12/fat.h>
 #include <arch/i686/page.h>
 #include <arch/i686/ide.h>
-#include <string.h>
 #include <arch/i686/pmm.h>
 #include <kstring/string.h>
 #include <kernel/kernel.h>
 #include <drivers/vbe/vbe.h>
 #include <drivers/drivers.h>
+#include <net/net.h>
 #include <fs/fs.h>
+
+#include <net/arp/arp.h>
+#include <net/ipv4/ipv4.h>
 
 extern uint8_t __bss_start;
 extern uint8_t __end;
@@ -45,8 +48,10 @@ void __attribute__((section(".entry"))) kstart(BootParams* bootParams) {
     // VBE_SetBG(&dir, "bgr.bin");
 
     BlockMem_Initialize();
-    
+
     Drivers_Initialize();
+
+    Network_Initialize();
 
     Shell_Initialize();
 

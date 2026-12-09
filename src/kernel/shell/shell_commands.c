@@ -11,6 +11,10 @@
 #include <string.h>
 #include <memory.h>
 
+#include <net/ipv4/ipv4.h>
+#include <net/arp/arp.h>
+#include <net/icmp/icmp.h>
+
 #define SHELL_MAX_ARGS 16
 #define SHELL_MAX_COMMAND 256
 
@@ -32,7 +36,8 @@ static const ShellCommand g_Commands[] = {
     { "rmfile", "rmfile [file]" },
     { "echo",   "echo [text...]" },
     { "cat",    "cat [file...]" },
-    { "time",   "time" }
+    { "time",   "time" },
+    { "ping",   "pong"}
 };
 
 #define COMMAND_COUNT (sizeof(g_Commands) / sizeof(g_Commands[0]))
@@ -155,8 +160,14 @@ void Shell_Cat(int argc, char** argv) {
     }
 }
 
-void Shell_Time(void) {
+void Shell_Time() {
     printf("Ticks: %u\n", PIT_GetTicks());
+}
+
+void Shell_Ping() {
+    uint8_t gateway[4] = {10, 0, 2, 2};
+
+    ICMP_SendEchoRequest(gateway, 1, 1);
 }
 
 static int Shell_ParseArguments(char* input, char** argv, int max_args) {
@@ -246,8 +257,15 @@ void Shell_Execute(const char* command) {
         Shell_Cat(arg_count, args);
     } else if (strncmp(name, "time", 4) == 0) {
         Shell_Time();
+    } else if (strncmp(name, "ping", 4) == 0) {
+        Shell_Ping();
+    } else if (strncmp(name, "test", 4) == 0) {
+        Shell_Test();
     } else {
         printf("Unknown command: %s\n", name);
         printf("Type 'help' for commands.\n");
     }
+}
+
+void Shell_Test() {
 }
