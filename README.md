@@ -50,12 +50,13 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
     - [x] ls
     - [x] pwd
     - [x] time
+    - [x] ping (ish)
     - [ ] curl
 - **Networking**
-  - [ ] Ethernet
-  - [ ] ARP
-  - [ ] IPv4
-  - [ ] ICMP
+  - [x] Ethernet
+  - [x] ARP
+  - [x] IPv4
+  - [x] ICMP
   - [ ] UDP
   - [ ] TCP
   - [ ] DNS
