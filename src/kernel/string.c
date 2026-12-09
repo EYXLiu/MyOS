@@ -113,3 +113,123 @@ char* strchr(const char* str, int c) {
 
     return NULL;
 }
+
+#include <stdarg.h>
+#include <stddef.h>
+
+int sscanf(const char *str, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+
+    int assigned = 0;
+
+    while (*format) {
+        // Skip whitespace in format
+        if (*format == ' ' || *format == '\t' || *format == '\n') {
+            while (*format == ' ' || *format == '\t' || *format == '\n')
+                format++;
+
+            while (*str == ' ' || *str == '\t' || *str == '\n')
+                str++;
+
+            continue;
+        }
+
+        // Literal character
+        if (*format != '%') {
+            if (*str != *format)
+                break;
+
+            str++;
+            format++;
+            continue;
+        }
+
+        format++;
+
+        switch (*format) {
+            case 'u': {
+                unsigned int *out = va_arg(args, unsigned int *);
+
+                unsigned int value = 0;
+                int digits = 0;
+
+                while (*str >= '0' && *str <= '9')
+                {
+                    value = value * 10 + (*str - '0');
+                    str++;
+                    digits++;
+                }
+
+                if (digits == 0)
+                    goto done;
+
+                *out = value;
+                assigned++;
+                break;
+            }
+
+            case 'd': {
+                int *out = va_arg(args, int *);
+
+                int sign = 1;
+                int value = 0;
+                int digits = 0;
+
+                if (*str == '-') {
+                    sign = -1;
+                    str++;
+                } else if (*str == '+') {
+                    str++;
+                }
+
+                while (*str >= '0' && *str <= '9') {
+                    value = value * 10 + (*str - '0');
+                    str++;
+                    digits++;
+                }
+
+                if (digits == 0)
+                    goto done;
+
+                *out = value * sign;
+                assigned++;
+                break;
+            }
+
+            case 'c': {
+                char *out = va_arg(args, char *);
+
+                if (*str == '\0')
+                    goto done;
+
+                *out = *str++;
+                assigned++;
+                break;
+            }
+
+            case 's': {
+                char *out = va_arg(args, char *);
+
+                if (*str == '\0')
+                    goto done;
+
+                while (*str && *str != ' ' && *str != '\t' && *str != '\n')
+                    *out++ = *str++;
+
+                *out = '\0';
+                assigned++;
+                break;
+            }
+
+            default:
+                goto done;
+        }
+
+        format++;
+    }
+
+done:
+    va_end(args);
+    return assigned;
+}

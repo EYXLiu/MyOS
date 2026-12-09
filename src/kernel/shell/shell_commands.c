@@ -10,13 +10,19 @@
 #include <fs/fs.h>
 #include <string.h>
 #include <memory.h>
-
 #include <net/ipv4/ipv4.h>
+
 #include <net/arp/arp.h>
 #include <net/icmp/icmp.h>
 
 #define SHELL_MAX_ARGS 16
 #define SHELL_MAX_COMMAND 256
+
+static int g_shell_ping_running = 0;
+static int g_shell_ping_sent = 0;
+
+static uint8_t g_shell_ping_destination[4];
+static uint32_t g_shell_ping_start = 0;
 
 typedef struct {
     const char* name;
@@ -37,12 +43,67 @@ static const ShellCommand g_Commands[] = {
     { "echo",   "echo [text...]" },
     { "cat",    "cat [file...]" },
     { "time",   "time" },
-    { "ping",   "pong"}
+    { "ping",   "ping <ip>"}
 };
 
 #define COMMAND_COUNT (sizeof(g_Commands) / sizeof(g_Commands[0]))
 
 static char g_CommandBuffer[SHELL_MAX_COMMAND];
+
+void Shell_PingUpdate() {
+    if (!g_shell_ping_running)
+        return;
+
+    // Wait for ARP resolution before sending ICMP
+    if (!g_shell_ping_sent) {
+        uint8_t mac[6];
+
+        if (ARP_Lookup(g_shell_ping_destination, mac)) {
+
+            if (ICMP_SendEchoRequest(g_shell_ping_destination, 1, 1)) {
+                g_shell_ping_sent = 1;
+                g_shell_ping_start = PIT_GetTicks();
+
+                printf("Waiting for reply...\n");
+            }
+        }
+
+        if (!g_shell_ping_sent &&
+            (PIT_GetTicks() - g_shell_ping_start) >= 200) {
+
+            printf("ARP resolution timed out.\n");
+
+            ICMP_PingReset();
+            g_shell_ping_running = 0;
+        }
+
+        return;
+    }
+
+    // Check whether ICMP received our reply.
+    if (ICMP_PingSucceeded()) {
+        printf("Reply from %u.%u.%u.%u: sequence=1\n",
+               g_shell_ping_destination[0],
+               g_shell_ping_destination[1],
+               g_shell_ping_destination[2],
+               g_shell_ping_destination[3]);
+
+        g_shell_ping_running = 0;
+        return;
+    }
+
+    // Two-second timeout
+    if ((PIT_GetTicks() - g_shell_ping_start) >= 200) {
+        printf("Request timed out.\n");
+
+        ICMP_PingReset();
+        g_shell_ping_running = 0;
+    }
+}
+
+int Shell_IsBusy() {
+    return g_shell_ping_running;
+}
 
 static void Shell_PrintError(const char* command) {
     printf("%s: operation failed\n", command);
@@ -164,10 +225,37 @@ void Shell_Time() {
     printf("Ticks: %u\n", PIT_GetTicks());
 }
 
-void Shell_Ping() {
-    uint8_t gateway[4] = {10, 0, 2, 2};
+void Shell_Ping(const char* address) {
+    unsigned int a, b, c, d;
+    char extra;
 
-    ICMP_SendEchoRequest(gateway, 1, 1);
+    if (sscanf(address, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) != 4 || a > 255 || b > 255 || c > 255 || d > 255) {
+        printf("ping: invalid IP address: %s\n", address);
+        return;
+    }
+
+    if (g_shell_ping_running) {
+        printf("ping: already running\n");
+        return;
+    }
+
+    g_shell_ping_destination[0] = a;
+    g_shell_ping_destination[1] = b;
+    g_shell_ping_destination[2] = c;
+    g_shell_ping_destination[3] = d;
+
+    printf("PING %u.%u.%u.%u\n", a, b, c, d);
+
+    ICMP_PingReset();
+
+    g_shell_ping_running = 1;
+    g_shell_ping_sent = 0;
+    g_shell_ping_start = PIT_GetTicks();
+
+    // First resolve the destination's MAC address
+    if (!ARP_Lookup(g_shell_ping_destination, (uint8_t[6]){0})) {
+        ARP_SendRequest(g_shell_ping_destination);
+    }
 }
 
 static int Shell_ParseArguments(char* input, char** argv, int max_args) {
@@ -258,7 +346,10 @@ void Shell_Execute(const char* command) {
     } else if (strncmp(name, "time", 4) == 0) {
         Shell_Time();
     } else if (strncmp(name, "ping", 4) == 0) {
-        Shell_Ping();
+        if (arg_count < 1)
+            printf("usage: ping <ip>\n");
+        else
+            Shell_Ping(args[0]);
     } else if (strncmp(name, "test", 4) == 0) {
         Shell_Test();
     } else {

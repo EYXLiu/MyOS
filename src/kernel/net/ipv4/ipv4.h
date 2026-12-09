@@ -34,3 +34,5 @@ void IPv4_Initialize();
 void IPv4_Receive(const uint8_t* packet, uint32_t length);
 int IPv4_Send(const uint8_t destination[4], uint8_t protocol, const uint8_t* payload, uint16_t payload_length);
 uint16_t IPv4_Checksum(const void* data, uint32_t length);
+
+int ParseIPv4(const char* str, uint8_t ip[4]);

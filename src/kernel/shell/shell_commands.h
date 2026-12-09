@@ -15,5 +15,5 @@ void Shell_Rmfile(const char* name);
 void Shell_Echo(int argc, char** argv);
 void Shell_Cat(int argc, char** argv);
 void Shell_Time();
-void Shell_Ping();
+void Shell_Ping(const char* address);
 void Shell_Test();

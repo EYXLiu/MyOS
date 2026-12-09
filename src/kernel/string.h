@@ -8,3 +8,4 @@ char* strtok(char* str, const char* delim);
 int strlen(const char* s);
 char* strdup(const char* src);
 char* strchr(const char* str, int c);
+int sscanf(const char *str, const char *format, ...);

@@ -28,7 +28,15 @@ void Kernel_Run(void) {
                     break;
             }
         }
+        Shell_PingUpdate();
+        Shell_Update();
 
-        __asm__ volatile ("hlt");
+        __asm__ volatile ("cli" ::: "memory");
+
+        if (Event_IsEmpty()) {
+            __asm__ volatile ("sti; hlt" ::: "memory");
+        } else {
+            __asm__ volatile ("sti" ::: "memory");
+        }
     }
 }

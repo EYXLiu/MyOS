@@ -9,6 +9,14 @@
 #define ICMP_HEADER_SIZE 8
 #define ICMP_MAX_SIZE 1500
 
+static int g_ping_active = 0;
+static int g_ping_success = 0;
+
+static uint16_t g_ping_identifier = 0;
+static uint16_t g_ping_sequence = 0;
+
+static uint8_t g_ping_destination[4];
+
 static uint16_t ReadBE16(const uint8_t *p) {
     return ((uint16_t)p[0] << 8) | p[1];
 }
@@ -66,13 +74,16 @@ void ICMP_Receive(const uint8_t *packet, uint32_t length, const uint8_t source_i
 
     } else if (type == ICMP_ECHO_REPLY) {
         log_debug("ICMP", "Echo reply! ID=%u Sequence=%u", identifier, sequence);
+
+        if (g_ping_active && identifier == g_ping_identifier && sequence == g_ping_sequence && memcmp(source_ip, g_ping_destination, 4) == 0) {
+            g_ping_success = 1;
+            g_ping_active = 0;
+        }
     }
 }
 
 int ICMP_SendEchoRequest(const uint8_t destination[4], uint16_t identifier, uint16_t sequence) {
-    uint8_t packet[ICMP_HEADER_SIZE + 4];
-
-    memset(packet, 0, sizeof(packet));
+    uint8_t packet[12] = {0};
 
     packet[0] = ICMP_ECHO_REQUEST;
     packet[1] = 0;
@@ -80,14 +91,32 @@ int ICMP_SendEchoRequest(const uint8_t destination[4], uint16_t identifier, uint
     WriteBE16(packet + 4, identifier);
     WriteBE16(packet + 6, sequence);
 
-    // Small test payload: "PING"
-    packet[8] = 'P';
-    packet[9] = 'I';
-    packet[10] = 'N';
-    packet[11] = 'G';
+    memcpy(packet + 8, "PING", 4);
 
-    uint16_t checksum = IPv4_Checksum(packet, sizeof(packet));
-    WriteBE16(packet + 2, checksum);
+    WriteBE16(packet + 2, 0);
+    WriteBE16(packet + 2, IPv4_Checksum(packet, sizeof(packet)));
 
-    return IPv4_Send(destination, IPV4_PROTOCOL_ICMP, packet, sizeof(packet));
+    g_ping_active = 1;
+    g_ping_success = 0;
+
+    g_ping_identifier = identifier;
+    g_ping_sequence = sequence;
+
+    memcpy(g_ping_destination, destination, 4);
+
+    return IPv4_Send(destination, IPV4_PROTOCOL_ICMP,
+                     packet, sizeof(packet));
+}
+
+int ICMP_PingActive() {
+    return g_ping_active;
+}
+
+int ICMP_PingSucceeded() {
+    return g_ping_success;
+}
+
+void ICMP_PingReset() {
+    g_ping_active = 0;
+    g_ping_success = 0;
 }

@@ -12,6 +12,7 @@
 #define SHELL_INPUT_MAX 256
 
 static KString g_Ks;
+static bool g_prompt_pending = false;
 
 void Shell_Initialize(void) {
     g_Ks = KS_Init();
@@ -34,7 +35,11 @@ void Shell_KeyboardInput(char c) {
             Shell_Execute(g_Ks.string);
 
         KS_ClearString(&g_Ks);
-        printf(SHELL_PROMPT);
+        if (Shell_IsBusy()) {
+            g_prompt_pending = true;
+        } else {
+            printf(SHELL_PROMPT);
+        }
         return;
     }
 
@@ -46,4 +51,11 @@ void Shell_KeyboardInput(char c) {
 
     KS_AppendChar(&g_Ks, c);
     printf("%c", c);
+}
+
+void Shell_Update() {
+    if (g_prompt_pending && !Shell_IsBusy()) {
+        g_prompt_pending = false;
+        printf(SHELL_PROMPT);
+    }
 }

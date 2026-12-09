@@ -161,3 +161,22 @@ resolve:
 
     return 1;
 }
+
+int ParseIPv4(const char* str, uint8_t ip[4]) {
+    unsigned int a, b, c, d;
+    char extra;
+
+    if (sscanf(str, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) != 4)
+        return 0;
+
+    if (a > 255 || b > 255 ||
+        c > 255 || d > 255)
+        return 0;
+
+    ip[0] = a;
+    ip[1] = b;
+    ip[2] = c;
+    ip[3] = d;
+
+    return 1;
+}
