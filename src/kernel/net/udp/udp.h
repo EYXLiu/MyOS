@@ -13,7 +13,7 @@ typedef void (*UDP_ReceiveCallback) (
     uint16_t source_port
 );
 
-void UDP_Initialize(void);
+void UDP_Initialize();
 
 int UDP_Bind(uint16_t port, UDP_ReceiveCallback callback);
 int UDP_Send(const uint8_t destination_ip[4], uint16_t source_port, uint16_t destination_port, const uint8_t *data, uint16_t length);

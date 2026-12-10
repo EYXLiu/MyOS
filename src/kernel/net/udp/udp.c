@@ -58,7 +58,7 @@ static uint16_t UDP_Checksum(const uint8_t source_ip[4], const uint8_t destinati
     return (uint16_t)~sum;
 }
 
-void UDP_Initialize(void) {
+void UDP_Initialize() {
     memset(g_UdpPorts, 0, sizeof(g_UdpPorts));
 }
 
