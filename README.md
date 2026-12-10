@@ -57,7 +57,7 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] ARP
   - [x] IPv4
   - [x] ICMP
-  - [ ] UDP
+  - [x] UDP
   - [ ] TCP
   - [ ] DNS
   - [ ] Socket API
