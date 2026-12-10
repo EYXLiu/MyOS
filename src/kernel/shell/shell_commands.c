@@ -50,56 +50,31 @@ static const ShellCommand g_Commands[] = {
 
 static char g_CommandBuffer[SHELL_MAX_COMMAND];
 
-void Shell_PingUpdate() {
+void Shell_PingUpdate(void) {
     if (!g_shell_ping_running)
         return;
 
-    // Wait for ARP resolution before sending ICMP
-    if (!g_shell_ping_sent) {
-        uint8_t mac[6];
+    if (g_shell_ping_sent) {
+        if (ICMP_PingSucceeded()) {
+            printf("Reply from %u.%u.%u.%u: sequence=1\n",
+                   g_shell_ping_destination[0],
+                   g_shell_ping_destination[1],
+                   g_shell_ping_destination[2],
+                   g_shell_ping_destination[3]);
 
-        if (ARP_Lookup(g_shell_ping_destination, mac)) {
-
-            if (ICMP_SendEchoRequest(g_shell_ping_destination, 1, 1)) {
-                g_shell_ping_sent = 1;
-                g_shell_ping_start = PIT_GetTicks();
-
-                printf("Waiting for reply...\n");
-            }
+            g_shell_ping_running = 0;
+            return;
         }
 
-        if (!g_shell_ping_sent &&
-            (PIT_GetTicks() - g_shell_ping_start) >= 200) {
-
-            printf("ARP resolution timed out.\n");
+        if ((PIT_GetTicks() - g_shell_ping_start) >= 200) {
+            printf("Request timed out.\n");
 
             ICMP_PingReset();
             g_shell_ping_running = 0;
         }
-
-        return;
-    }
-
-    // Check whether ICMP received our reply.
-    if (ICMP_PingSucceeded()) {
-        printf("Reply from %u.%u.%u.%u: sequence=1\n",
-               g_shell_ping_destination[0],
-               g_shell_ping_destination[1],
-               g_shell_ping_destination[2],
-               g_shell_ping_destination[3]);
-
-        g_shell_ping_running = 0;
-        return;
-    }
-
-    // Two-second timeout
-    if ((PIT_GetTicks() - g_shell_ping_start) >= 200) {
-        printf("Request timed out.\n");
-
-        ICMP_PingReset();
-        g_shell_ping_running = 0;
     }
 }
+
 
 int Shell_IsBusy() {
     return g_shell_ping_running;
@@ -250,11 +225,15 @@ void Shell_Ping(const char* address) {
 
     g_shell_ping_running = 1;
     g_shell_ping_sent = 0;
-    g_shell_ping_start = PIT_GetTicks();
 
-    // First resolve the destination's MAC address
-    if (!ARP_Lookup(g_shell_ping_destination, (uint8_t[6]){0})) {
-        ARP_SendRequest(g_shell_ping_destination);
+
+    if (ICMP_SendEchoRequest(g_shell_ping_destination, 1, 1)) {
+        g_shell_ping_sent = 1;
+        g_shell_ping_start = PIT_GetTicks();
+    } else {
+        printf("Failed to send ping.\n");
+        ICMP_PingReset();
+        g_shell_ping_running = 0;
     }
 }
 

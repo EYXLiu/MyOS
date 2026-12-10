@@ -104,8 +104,7 @@ int ICMP_SendEchoRequest(const uint8_t destination[4], uint16_t identifier, uint
 
     memcpy(g_ping_destination, destination, 4);
 
-    return IPv4_Send(destination, IPV4_PROTOCOL_ICMP,
-                     packet, sizeof(packet));
+    return IPv4_Send(destination, IPV4_PROTOCOL_ICMP, packet, sizeof(packet));
 }
 
 int ICMP_PingActive() {
