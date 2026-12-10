@@ -59,9 +59,11 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] ICMP
   - [x] UDP
   - [ ] TCP
+  - [ ] DHCP
   - [ ] DNS
+  - [ ] HTTP (curl)
+  - [ ] TLS/HTTPS
   - [ ] Socket API
-  - [ ] HTTP Client (curl)
   - [ ] SSH (?) hard
 - **Multitasking**
   - [ ] Tasks
