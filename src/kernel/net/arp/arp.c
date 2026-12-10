@@ -39,8 +39,7 @@ void ARP_AddEntry(const uint8_t ip[4], const uint8_t mac[6]) {
     int slot = -1;
 
     for (int i = 0; i < ARP_CACHE_SIZE; i++) {
-        if (arp_cache[i].valid &&
-            IP_Equals(arp_cache[i].ip, ip)) {
+        if (arp_cache[i].valid && IP_Equals(arp_cache[i].ip, ip)) {
             slot = i;
             break;
         }
@@ -59,8 +58,7 @@ void ARP_AddEntry(const uint8_t ip[4], const uint8_t mac[6]) {
 
 int ARP_Lookup(const uint8_t ip[4], uint8_t mac_out[6]) {
     for (int i = 0; i < ARP_CACHE_SIZE; i++) {
-        if (arp_cache[i].valid &&
-            IP_Equals(arp_cache[i].ip, ip)) {
+        if (arp_cache[i].valid && IP_Equals(arp_cache[i].ip, ip)) {
             memcpy(mac_out, arp_cache[i].mac, 6);
             return 1;
         }

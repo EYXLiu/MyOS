@@ -17,3 +17,4 @@ void Shell_Cat(int argc, char** argv);
 void Shell_Time();
 void Shell_Ping(const char* address);
 void Shell_Test();
+void Shell_Test2();

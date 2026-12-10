@@ -6,6 +6,7 @@
 #include <net/ipv4/ipv4.h>
 #include <drivers/rtl8139/rtl8139.h>
 #include <net/udp/udp.h>
+#include <net/tcp/tcp.h>
 #include <debug.h>
 
 #define GATEWAY_ADDRESS 10, 0, 2, 2
@@ -17,6 +18,11 @@ void UDP_EchoServer(const uint8_t *data, uint16_t length, const uint8_t source_i
     log_debug("UDP", "Echo sent!");
 }
 
+void TCP_TestReceiver(TCP_Connection* connection, const uint8_t* data, uint16_t length) {
+    log_debug("TCP", "Received Data");
+    printf("%s", data);
+}
+
 void Network_Initialize() {
     ARP_Initialize();
     IPv4_Initialize();
@@ -24,6 +30,8 @@ void Network_Initialize() {
     ICMP_Initialize();
     UDP_Initialize();
     UDP_Bind(5000, UDP_EchoServer);
+    TCP_Initialize();
+    TCP_SetReceiveCallback(TCP_TestReceiver);
 
     // resolve gateway address first so next request goes through
     uint8_t gateway_ip[4] = {GATEWAY_ADDRESS};

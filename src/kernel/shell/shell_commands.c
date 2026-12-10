@@ -14,6 +14,7 @@
 
 #include <net/arp/arp.h>
 #include <net/icmp/icmp.h>
+#include <net/tcp/tcp.h>
 
 #define SHELL_MAX_ARGS 16
 #define SHELL_MAX_COMMAND 256
@@ -329,8 +330,10 @@ void Shell_Execute(const char* command) {
             printf("usage: ping <ip>\n");
         else
             Shell_Ping(args[0]);
-    } else if (strncmp(name, "test", 4) == 0) {
+    } else if (strncmp(name, "t1", 2) == 0) {
         Shell_Test();
+    } else if (strncmp(name, "t2", 2) == 0) {
+        Shell_Test2();
     } else {
         printf("Unknown command: %s\n", name);
         printf("Type 'help' for commands.\n");
@@ -338,4 +341,21 @@ void Shell_Execute(const char* command) {
 }
 
 void Shell_Test() {
+    uint8_t destination[4] = {10, 0, 2, 2};
+
+    TCP_Send(destination, 40000, 80, 1000, 0, TCP_FLAG_SYN, NULL, 0);
+    TCP_Connect(destination, 8080, 40000);
+}
+
+void Shell_Test2() {
+    uint8_t server_ip[4] = {10, 0, 2, 2};
+
+    TCP_Connection* connection =
+        TCP_FindConnection(server_ip, 40000, 8080);
+
+    if (connection) {
+        const char message[] = "os";
+
+        TCP_SendData(connection, (const uint8_t*)message, sizeof(message) - 1);
+    }
 }

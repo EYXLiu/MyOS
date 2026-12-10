@@ -69,8 +69,7 @@ void ICMP_Receive(const uint8_t *packet, uint32_t length, const uint8_t source_i
         uint16_t checksum = IPv4_Checksum(reply, length);
         WriteBE16(reply + 2, checksum);
 
-        IPv4_Send(source_ip, IPV4_PROTOCOL_ICMP,
-                  reply, (uint16_t)length);
+        IPv4_Send(source_ip, IPV4_PROTOCOL_ICMP, reply, (uint16_t)length);
 
     } else if (type == ICMP_ECHO_REPLY) {
         log_debug("ICMP", "Echo reply! ID=%u Sequence=%u", identifier, sequence);
