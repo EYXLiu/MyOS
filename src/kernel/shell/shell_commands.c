@@ -15,15 +15,26 @@
 #include <net/arp/arp.h>
 #include <net/icmp/icmp.h>
 #include <net/tcp/tcp.h>
+#include <net/dns/dns.h>
 
 #define SHELL_MAX_ARGS 16
 #define SHELL_MAX_COMMAND 256
 
-static int g_shell_ping_running = 0;
-static int g_shell_ping_sent = 0;
+typedef enum {
+    SHELL_OPERATION_NONE,
+    SHELL_OPERATION_PING,
+    SHELL_OPERATION_DNS
+} ShellOperation;
+
+static int g_shell_running = 0;
+static int g_shell_sent = 0;
+
+static ShellOperation g_shell_operation = SHELL_OPERATION_NONE;
 
 static uint8_t g_shell_ping_destination[4];
 static uint32_t g_shell_ping_start = 0;
+
+static char g_shell_dns_hostname[128];
 
 typedef struct {
     const char* name;
@@ -44,41 +55,59 @@ static const ShellCommand g_Commands[] = {
     { "echo",   "echo [text...]" },
     { "cat",    "cat [file...]" },
     { "time",   "time" },
-    { "ping",   "ping <ip>"}
+    { "ping",   "ping <ip>"},
+    { "dns", "dns <hostname>" }
 };
 
 #define COMMAND_COUNT (sizeof(g_Commands) / sizeof(g_Commands[0]))
 
 static char g_CommandBuffer[SHELL_MAX_COMMAND];
 
-void Shell_PingUpdate(void) {
-    if (!g_shell_ping_running)
+void Shell_NetworkUpdate(void) {
+    if (!g_shell_running)
         return;
 
-    if (g_shell_ping_sent) {
-        if (ICMP_PingSucceeded()) {
-            printf("Reply from %u.%u.%u.%u: sequence=1\n",
-                   g_shell_ping_destination[0],
-                   g_shell_ping_destination[1],
-                   g_shell_ping_destination[2],
-                   g_shell_ping_destination[3]);
+    switch (g_shell_operation) {
+        case SHELL_OPERATION_PING:
 
-            g_shell_ping_running = 0;
-            return;
-        }
+            if (g_shell_sent) {
+                if (ICMP_PingSucceeded()) {
+                    printf("Reply from %u.%u.%u.%u: sequence=1\n",
+                           g_shell_ping_destination[0],
+                           g_shell_ping_destination[1],
+                           g_shell_ping_destination[2],
+                           g_shell_ping_destination[3]);
 
-        if ((PIT_GetTicks() - g_shell_ping_start) >= 200) {
-            printf("Request timed out.\n");
+                    g_shell_running = 0;
+                    g_shell_operation = SHELL_OPERATION_NONE;
+                    return;
+                }
 
-            ICMP_PingReset();
-            g_shell_ping_running = 0;
-        }
+                if ((PIT_GetTicks() - g_shell_ping_start) >= 200) {
+                    printf("Request timed out.\n");
+
+                    ICMP_PingReset();
+
+                    g_shell_running = 0;
+                    g_shell_operation = SHELL_OPERATION_NONE;
+                }
+            }
+            break;
+
+        case SHELL_OPERATION_DNS:
+            // DNS is handled through its callback
+            break;
+
+        default:
+            break;
     }
 }
 
 
-int Shell_IsBusy() {
-    return g_shell_ping_running;
+
+
+int Shell_IsBusy(void) {
+    return g_shell_running;
 }
 
 static void Shell_PrintError(const char* command) {
@@ -210,8 +239,8 @@ void Shell_Ping(const char* address) {
         return;
     }
 
-    if (g_shell_ping_running) {
-        printf("ping: already running\n");
+    if (g_shell_running) {
+        printf("shell: another operation is running\n");
         return;
     }
 
@@ -224,17 +253,65 @@ void Shell_Ping(const char* address) {
 
     ICMP_PingReset();
 
-    g_shell_ping_running = 1;
-    g_shell_ping_sent = 0;
+    g_shell_running = 1;
+    g_shell_sent = 0;
+    g_shell_operation = SHELL_OPERATION_PING;
 
 
     if (ICMP_SendEchoRequest(g_shell_ping_destination, 1, 1)) {
-        g_shell_ping_sent = 1;
+        g_shell_sent = 1;
         g_shell_ping_start = PIT_GetTicks();
     } else {
         printf("Failed to send ping.\n");
         ICMP_PingReset();
-        g_shell_ping_running = 0;
+        g_shell_running = 0;
+        g_shell_operation = SHELL_OPERATION_NONE;
+    }
+}
+
+static void Shell_DNSCallback(const char* hostname, const uint8_t ip[4], int success) {
+    if (g_shell_operation != SHELL_OPERATION_DNS)
+        return;
+
+    if (success) {
+        printf("%s -> %u.%u.%u.%u\n", hostname, ip[0], ip[1], ip[2], ip[3]);
+    } else {
+        printf("dns: failed to resolve %s\n", hostname);
+    }
+
+    g_shell_running = 0;
+    g_shell_sent = 0;
+    g_shell_operation = SHELL_OPERATION_NONE;
+}
+
+void Shell_DNS(const char* hostname) {
+    if (g_shell_running) {
+        printf("dns: another operation is running\n");
+        return;
+    }
+
+    if (strlen(hostname) >= sizeof(g_shell_dns_hostname)) {
+        printf("dns: hostname too long\n");
+        return;
+    }
+
+    strncpy(g_shell_dns_hostname, hostname, sizeof(g_shell_dns_hostname) - 1);
+    g_shell_dns_hostname[sizeof(g_shell_dns_hostname) - 1] = '\0';
+
+    g_shell_running = 1;
+    g_shell_sent = 0;
+    g_shell_operation = SHELL_OPERATION_DNS;
+
+    DNS_SetCallback(Shell_DNSCallback);
+
+    g_shell_sent = 1;
+
+    if (!DNS_Query(hostname)) {
+        printf("dns: failed to start query\n");
+
+        g_shell_running = 0;
+        g_shell_sent = 0;
+        g_shell_operation = SHELL_OPERATION_NONE;
     }
 }
 
@@ -330,6 +407,11 @@ void Shell_Execute(const char* command) {
             printf("usage: ping <ip>\n");
         else
             Shell_Ping(args[0]);
+    } else if (strncmp(name, "dns", 3) == 0) {
+        if (arg_count < 1)
+            printf("usage: dns <hostname>\n");
+        else
+            Shell_DNS(args[0]);
     } else if (strncmp(name, "test", 4) == 0) {
         Shell_Test(name + 4);
     } else {

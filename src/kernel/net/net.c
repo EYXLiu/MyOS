@@ -7,6 +7,7 @@
 #include <drivers/rtl8139/rtl8139.h>
 #include <net/udp/udp.h>
 #include <net/tcp/tcp.h>
+#include <net/dns/dns.h>
 #include <net/config.h>
 #include <debug.h>
 
@@ -39,6 +40,8 @@ void Network_Initialize() {
     ICMP_Initialize();
     UDP_Initialize();
     TCP_Initialize();
+
+    DNS_Initialize();
 
     // UDP and TCP testing
     UDP_Bind(5000, UDP_EchoServer);

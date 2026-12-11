@@ -28,7 +28,7 @@ void Kernel_Run(void) {
                     break;
             }
         }
-        Shell_PingUpdate();
+        Shell_NetworkUpdate();
         Shell_Update();
 
         __asm__ volatile ("cli" ::: "memory");

@@ -58,9 +58,9 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] IPv4
   - [x] ICMP
   - [x] UDP
-  - [ ] TCP
-  - [ ] DHCP
-  - [ ] DNS
+  - [x] TCP
+  - [ ] DHCP (put off for now)
+  - [x] DNS
   - [ ] HTTP (curl)
   - [ ] TLS/HTTPS
   - [ ] Socket API
