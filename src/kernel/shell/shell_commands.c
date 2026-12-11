@@ -16,6 +16,7 @@
 #include <net/icmp/icmp.h>
 #include <net/tcp/tcp.h>
 #include <net/dns/dns.h>
+#include <net/http/http.h>
 
 #define SHELL_MAX_ARGS 16
 #define SHELL_MAX_COMMAND 256
@@ -447,6 +448,8 @@ void Shell_Test(const char* test_id) {
         if (connection) {
             TCP_Close(connection);
         }
+    } else if (strncmp(test_id, "4", 1) == 0) { 
+        HTTP_Get("httpbin.org", "/html");
     } else {
         printf("Unknown test: %s\n", test_id);
     }

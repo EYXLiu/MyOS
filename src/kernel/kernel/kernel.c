@@ -3,6 +3,7 @@
 #include <drivers/keyboard/keyboard.h>
 #include <shell/shell.h>
 #include <net/net.h>
+#include <net/http/http.h>
 #include <arch/i686/io.h>
 
 void Kernel_Run(void) {
@@ -28,6 +29,7 @@ void Kernel_Run(void) {
                     break;
             }
         }
+        HTTP_Process();
         Shell_NetworkUpdate();
         Shell_Update();
 
