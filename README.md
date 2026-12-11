@@ -50,7 +50,8 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
     - [x] ls
     - [x] pwd
     - [x] time
-    - [x] ping (ish)
+    - [x] ping
+    - [x] dns
     - [ ] curl
 - **Networking**
   - [x] Ethernet
