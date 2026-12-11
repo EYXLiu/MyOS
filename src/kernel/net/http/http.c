@@ -73,30 +73,6 @@ static void HTTP_PrintBody(const uint8_t* data, uint16_t length) {
     }
 }
 
-static void HTTP_DNSCallback(const char* hostname, const uint8_t ip[4], int success) {
-    if (!success) {
-        printf("[HTTP] DNS resolution failed\n");
-        http_state = HTTP_ERROR;
-        return;
-    }
-
-    if (!TCP_Connect(ip, HTTP_PORT, HTTP_LOCAL_PORT)) {
-        printf("[HTTP] TCP connection failed\n");
-        http_state = HTTP_ERROR;
-        return;
-    }
-
-    http_connection = TCP_FindConnection(ip, HTTP_LOCAL_PORT, HTTP_PORT);
-
-    if (!http_connection) {
-        printf("[HTTP] Could not find TCP connection\n");
-        http_state = HTTP_ERROR;
-        return;
-    }
-
-    http_state = HTTP_CONNECTING;
-}
-
 static void HTTP_TCPReceive(TCP_Connection* connection, const uint8_t* data, uint16_t length) {
     if (connection != http_connection || !data || length == 0)
         return;
@@ -144,6 +120,32 @@ static void HTTP_TCPReceive(TCP_Connection* connection, const uint8_t* data, uin
     }
 }
 
+static void HTTP_DNSCallback(const char* hostname, const uint8_t ip[4], int success) {
+    if (!success) {
+        printf("[HTTP] DNS resolution failed\n");
+        http_state = HTTP_ERROR;
+        return;
+    }
+
+    if (!TCP_Connect(ip, HTTP_PORT, HTTP_LOCAL_PORT)) {
+        printf("[HTTP] TCP connection failed\n");
+        http_state = HTTP_ERROR;
+        return;
+    }
+
+    http_connection = TCP_FindConnection(ip, HTTP_LOCAL_PORT, HTTP_PORT);
+
+    if (!http_connection) {
+        printf("[HTTP] Could not find TCP connection\n");
+        http_state = HTTP_ERROR;
+        return;
+    }
+
+    TCP_SetConnectionCallback(http_connection, HTTP_TCPReceive);
+
+    http_state = HTTP_CONNECTING;
+}
+
 void HTTP_Initialize() {
     http_state = HTTP_IDLE;
     http_connection = NULL;
@@ -152,7 +154,6 @@ void HTTP_Initialize() {
     memset(http_header_buffer, 0, sizeof(http_header_buffer));
 
     DNS_SetCallback(HTTP_DNSCallback);
-    TCP_SetReceiveCallback(HTTP_TCPReceive);
 }
 
 int HTTP_Get(const char* hostname, const char* path) {

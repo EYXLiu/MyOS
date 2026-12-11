@@ -62,9 +62,9 @@ Tech Stack: C, possibly C++, Assembly, Make, Qemu, GDB, Bochs, Bash
   - [x] TCP
   - [ ] DHCP (put off for now)
   - [x] DNS
-  - [ ] HTTP (curl)
+  - [x] HTTP (curl)
   - [ ] TLS/HTTPS
-  - [ ] Socket API
+  - [ ] Socket API (most of the parts are working just need a wrapper)
   - [ ] SSH (?) hard
 - **Multitasking**
   - [ ] Tasks

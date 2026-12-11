@@ -27,7 +27,10 @@ typedef enum {
     TCP_TIME_WAIT
 } TCP_State;
 
-typedef struct {
+typedef struct TCP_Connection TCP_Connection;
+typedef void (*TCP_ReceiveCallback)(TCP_Connection* connection, const uint8_t* data, uint16_t length);
+
+struct TCP_Connection {
     uint8_t local_ip[4];
     uint8_t remote_ip[4];
 
@@ -38,7 +41,8 @@ typedef struct {
     uint32_t acknowledgment_number;
 
     TCP_State state;
-} TCP_Connection;
+    TCP_ReceiveCallback receive_callback;
+};
 
 typedef struct __attribute__((packed)) {
     uint16_t source_port;
@@ -55,8 +59,6 @@ typedef struct __attribute__((packed)) {
     uint16_t urgent_pointer;
 } TCP_Header;
 
-typedef void (*TCP_ReceiveCallback)(TCP_Connection* connection, const uint8_t* data, uint16_t length);
-
 void TCP_Initialize();
 int TCP_Send(const uint8_t destination_ip[4], uint16_t source_port, uint16_t destination_port, uint32_t sequence_number, uint32_t acknowledgment_number, uint8_t flags, const uint8_t* data, uint16_t data_length);
 void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip[4], const uint8_t destination_ip[4]);
@@ -64,5 +66,8 @@ int TCP_Connect(const uint8_t destination_ip[4], uint16_t destination_port, uint
 int TCP_Close(TCP_Connection* connection);
 
 TCP_Connection* TCP_FindConnection(const uint8_t remote_ip[4], uint16_t local_port, uint16_t remote_port);
+TCP_Connection* TCP_FindListener(const uint8_t destination_ip[4], uint16_t destination_port);
 int TCP_SendData(TCP_Connection* connection, const uint8_t* data, uint16_t length);
-void TCP_SetReceiveCallback(TCP_ReceiveCallback callback);
+
+TCP_Connection* TCP_Listen(uint16_t port);
+void TCP_SetConnectionCallback(TCP_Connection* connection, TCP_ReceiveCallback callback);

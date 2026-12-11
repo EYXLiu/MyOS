@@ -14,6 +14,11 @@
 
 #define GATEWAY_ADDRESS 10, 0, 2, 2
 
+void TCP_Test2(TCP_Connection* connection, const uint8_t* data, uint16_t length) {
+    log_debug("TCP", "Received data!");
+    TCP_SendData(connection, data, length);
+}
+
 void Network_Initialize() {
     // config
     NetworkConfig_Initialize();
@@ -29,6 +34,9 @@ void Network_Initialize() {
     ICMP_Initialize();
     UDP_Initialize();
     TCP_Initialize();
+
+    TCP_Connection* listener = TCP_Listen(1234);
+    TCP_SetConnectionCallback(listener, TCP_Test2);
 
     DNS_Initialize();
     HTTP_Initialize();
