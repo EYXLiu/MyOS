@@ -1,6 +1,7 @@
 #include "tcp.h"
 
 #include <net/ipv4/ipv4.h>
+#include <net/config.h>
 #include <memory.h>
 #include <debug.h>
 
@@ -98,7 +99,9 @@ int TCP_Send(const uint8_t destination_ip[4], uint16_t source_port, uint16_t des
     if (data_length > 0)
         memcpy(packet + sizeof(TCP_Header), data, data_length);
 
-    uint8_t source_ip[4] = {10, 0, 2, 15};
+    NetworkConfig* config = NetworkConfig_Get();
+
+    uint8_t* source_ip = config->ip_address;
 
     uint16_t tcp_length = sizeof(TCP_Header) + data_length;
 
@@ -264,7 +267,8 @@ int TCP_Connect(const uint8_t destination_ip[4], uint16_t destination_port, uint
 
     memset(connection, 0, sizeof(TCP_Connection));
 
-    uint8_t local_ip[4] = {10, 0, 2, 15};
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* local_ip = config->ip_address;
 
     memcpy(connection->local_ip, local_ip, 4);
     memcpy(connection->remote_ip, destination_ip, 4);

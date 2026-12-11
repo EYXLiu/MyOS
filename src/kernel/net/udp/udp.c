@@ -1,6 +1,8 @@
 
 #include "udp.h"
+
 #include <net/ipv4/ipv4.h>
+#include <net/config.h>
 
 #include <string.h>
 #include <memory.h>
@@ -106,10 +108,8 @@ int UDP_Send(const uint8_t destination_ip[4], uint16_t source_port, uint16_t des
     if (length)
         memcpy(packet + UDP_HEADER_SIZE, data, length);
 
-    // local ipv4 address
-    const uint8_t source_ip[4] = {
-        IPV4_LOCAL_ADDRESS
-    };
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* source_ip = config->ip_address;
 
     uint16_t checksum = UDP_Checksum(source_ip, destination_ip, packet, udp_length);
 

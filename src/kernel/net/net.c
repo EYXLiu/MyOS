@@ -7,6 +7,7 @@
 #include <drivers/rtl8139/rtl8139.h>
 #include <net/udp/udp.h>
 #include <net/tcp/tcp.h>
+#include <net/config.h>
 #include <debug.h>
 
 #define GATEWAY_ADDRESS 10, 0, 2, 2
@@ -24,16 +25,26 @@ void TCP_TestReceiver(TCP_Connection* connection, const uint8_t* data, uint16_t 
 }
 
 void Network_Initialize() {
-    ARP_Initialize();
-    IPv4_Initialize();
+    // config
+    NetworkConfig_Initialize();
+
+    // link layer
     Ethernet_Initialize();
+    ARP_Initialize();
+
+    // network layer
+    IPv4_Initialize();
+
+    // transport protocols
     ICMP_Initialize();
     UDP_Initialize();
-    UDP_Bind(5000, UDP_EchoServer);
     TCP_Initialize();
-    TCP_SetReceiveCallback(TCP_TestReceiver);
 
-    // resolve gateway address first so next request goes through
-    uint8_t gateway_ip[4] = {GATEWAY_ADDRESS};
-    ARP_SendRequest(gateway_ip);
+    // UDP and TCP testing
+    UDP_Bind(5000, UDP_EchoServer);
+    TCP_SetReceiveCallback(TCP_TestReceiver);
+}
+
+void Network_Process() {
+    RTL8139_Poll();
 }

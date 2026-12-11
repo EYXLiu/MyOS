@@ -10,8 +10,6 @@
 #define IPV4_PROTOCOL_TCP  6
 #define IPV4_PROTOCOL_UDP  17
 
-#define IPV4_LOCAL_ADDRESS 10, 0, 2, 15
-
 typedef struct __attribute__((packed)) {
     uint8_t version_ihl;
     uint8_t tos;

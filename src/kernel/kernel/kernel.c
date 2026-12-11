@@ -1,8 +1,8 @@
 #include "kernel.h"
 
-#include <drivers/rtl8139/rtl8139.h>
 #include <drivers/keyboard/keyboard.h>
 #include <shell/shell.h>
+#include <net/net.h>
 #include <arch/i686/io.h>
 
 void Kernel_Run(void) {
@@ -13,7 +13,7 @@ void Kernel_Run(void) {
             switch (event.type) {
 
                 case EVENT_NETWORK_RX:
-                    RTL8139_Poll();
+                    Network_Process();
                     break;
 
                 case EVENT_KEYBOARD:

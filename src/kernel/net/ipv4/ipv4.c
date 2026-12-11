@@ -3,25 +3,15 @@
 
 #include <net/ethernet/ethernet.h>
 #include <net/arp/arp.h>
+#include <net/arp/arp_queue.h>
 #include <net/icmp/icmp.h>
 #include <net/udp/udp.h>
 #include <net/tcp/tcp.h>
+#include <net/config.h>
 
 #include <string.h>
 #include <memory.h>
 #include <debug.h>
-
-static const uint8_t local_ip[4] = {
-    IPV4_LOCAL_ADDRESS
-};
-
-static const uint8_t subnet_mask[4] = {
-    255, 255, 255, 0
-};
-
-static const uint8_t gateway_ip[4] = {
-    10, 0, 2, 2
-};
 
 static uint16_t next_identification = 1;
 
@@ -35,6 +25,9 @@ static void WriteBE16(uint8_t* p, uint16_t value) {
 }
 
 static int IsLocalIP(const uint8_t ip[4]) {
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* local_ip = config->ip_address;
+
     return memcmp(ip, local_ip, 4) == 0;
 }
 
@@ -128,6 +121,9 @@ int IPv4_Send(const uint8_t destination[4], uint8_t protocol, const uint8_t* pay
     packet[8] = 64; // TTL
     packet[9] = protocol;
 
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* local_ip = config->ip_address;
+    
     memcpy(packet + 12, local_ip, 4);
     memcpy(packet + 16, destination, 4);
 
@@ -139,6 +135,9 @@ int IPv4_Send(const uint8_t destination[4], uint8_t protocol, const uint8_t* pay
 
     // Determine whether destination is on our subnet
     uint8_t next_hop[4];
+
+    uint8_t* subnet_mask = config->subnet_mask;
+    uint8_t* gateway_ip = config->gateway;
 
     for (int i = 0; i < 4; i++) {
         if ((destination[i] & subnet_mask[i]) !=
@@ -155,8 +154,12 @@ resolve:
     uint8_t destination_mac[6];
 
     if (!ARP_Lookup(next_hop, destination_mac)) {
+        if (!ARP_QueueIPv4Packet(next_hop, packet, (uint16_t)(20 + payload_length))) {
+            return 0;
+        }
+
         ARP_SendRequest(next_hop);
-        return 0;
+        return 1;
     }
 
     Ethernet_Send(destination_mac, 0x0800, packet, 20 + payload_length);

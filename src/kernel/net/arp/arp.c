@@ -3,14 +3,13 @@
 
 #include <drivers/rtl8139/rtl8139.h>
 #include <net/ethernet/ethernet.h>
+#include <net/config.h>
+#include <net/arp/arp_queue.h>
 
 #include <string.h>
 #include <stdint.h>
 #include <memory.h>
 #include <debug.h>
-
-// QEMU guest IPv4 address
-static const uint8_t local_ip[4] = {10, 0, 2, 15};
 
 static ARPEntry arp_cache[ARP_CACHE_SIZE];
 
@@ -33,6 +32,7 @@ static int IP_Equals(const uint8_t* a, const uint8_t* b) {
 
 void ARP_Initialize(void) {
     memset(arp_cache, 0, sizeof(arp_cache));
+    ARP_QueueInitialize();
 }
 
 void ARP_AddEntry(const uint8_t ip[4], const uint8_t mac[6]) {
@@ -54,6 +54,7 @@ void ARP_AddEntry(const uint8_t ip[4], const uint8_t mac[6]) {
     memcpy(arp_cache[slot].ip, ip, 4);
     memcpy(arp_cache[slot].mac, mac, 6);
     arp_cache[slot].valid = 1;
+    ARP_FlushPending(ip, mac);
 }
 
 int ARP_Lookup(const uint8_t ip[4], uint8_t mac_out[6]) {
@@ -87,6 +88,10 @@ void ARP_SendRequest(const uint8_t target_ip[4]) {
 
     // Sender MAC
     RTL8139_GetMAC(packet + 8);
+
+
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* local_ip = config->ip_address;
 
     // Sender IP
     memcpy(packet + 14, local_ip, 4);
@@ -128,6 +133,9 @@ void ARP_Receive(const uint8_t* packet, uint32_t length) {
 
     if (opcode != ARP_OPCODE_REQUEST)
         return;
+
+    NetworkConfig* config = NetworkConfig_Get();
+    uint8_t* local_ip = config->ip_address;
 
     // Is the request asking for our IP?
     if (!IP_Equals(target_ip, local_ip))
