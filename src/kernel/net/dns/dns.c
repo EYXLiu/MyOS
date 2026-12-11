@@ -240,7 +240,7 @@ static void DNS_UDPReceive(const uint8_t* packet, uint16_t length, const uint8_t
 
             memcpy(resolved_ip, packet + offset, 4);
 
-            log_debug("DNS", "Address resolved!");
+            log_debug("DNS", "Address resolved");
 
             dns_pending = 0;
 

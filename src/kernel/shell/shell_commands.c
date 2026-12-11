@@ -24,7 +24,8 @@
 typedef enum {
     SHELL_OPERATION_NONE,
     SHELL_OPERATION_PING,
-    SHELL_OPERATION_DNS
+    SHELL_OPERATION_DNS,
+    SHELL_OPERATION_HTTP
 } ShellOperation;
 
 static int g_shell_running = 0;
@@ -57,14 +58,15 @@ static const ShellCommand g_Commands[] = {
     { "cat",    "cat [file...]" },
     { "time",   "time" },
     { "ping",   "ping <ip>"},
-    { "dns", "dns <hostname>" }
+    { "dns", "dns <hostname>" },
+    { "http", "http <hostname> [path]" }
 };
 
 #define COMMAND_COUNT (sizeof(g_Commands) / sizeof(g_Commands[0]))
 
 static char g_CommandBuffer[SHELL_MAX_COMMAND];
 
-void Shell_NetworkUpdate(void) {
+void Shell_NetworkUpdate() {
     if (!g_shell_running)
         return;
 
@@ -99,13 +101,19 @@ void Shell_NetworkUpdate(void) {
             // DNS is handled through its callback
             break;
 
+        case SHELL_OPERATION_HTTP:
+            if (g_shell_sent && !HTTP_IsBusy()) {
+                g_shell_running = 0;
+                g_shell_sent = 0;
+                g_shell_operation = SHELL_OPERATION_NONE;
+            }
+
+            break;
+
         default:
             break;
     }
 }
-
-
-
 
 int Shell_IsBusy(void) {
     return g_shell_running;
@@ -316,6 +324,35 @@ void Shell_DNS(const char* hostname) {
     }
 }
 
+void Shell_HTTP(const char* hostname, const char* path) {
+    if (g_shell_running) {
+        printf("http: another operation is running\n");
+        return;
+    }
+
+    if (!hostname || !*hostname) {
+        printf("usage: http <hostname> [path]\n");
+        return;
+    }
+
+    if (!path)
+        path = "/";
+
+    g_shell_running = 1;
+    g_shell_sent = 0;
+    g_shell_operation = SHELL_OPERATION_HTTP;
+
+    if (!HTTP_Get(hostname, path)) {
+        printf("http: failed to start request\n");
+
+        g_shell_running = 0;
+        g_shell_operation = SHELL_OPERATION_NONE;
+        return;
+    }
+
+    g_shell_sent = 1;
+}
+
 static int Shell_ParseArguments(char* input, char** argv, int max_args) {
     int argc = 0;
     char* p = input;
@@ -413,6 +450,11 @@ void Shell_Execute(const char* command) {
             printf("usage: dns <hostname>\n");
         else
             Shell_DNS(args[0]);
+    } else if (strncmp(name, "http", 4) == 0) {
+    if (arg_count < 1)
+        printf("usage: http <hostname> [path]\n");
+    else
+        Shell_HTTP(args[0], arg_count >= 2 ? args[1] : "/");
     } else if (strncmp(name, "test", 4) == 0) {
         Shell_Test(name + 4);
     } else {
@@ -449,7 +491,7 @@ void Shell_Test(const char* test_id) {
             TCP_Close(connection);
         }
     } else if (strncmp(test_id, "4", 1) == 0) { 
-        HTTP_Get("httpbin.org", "/html");
+        Shell_HTTP("httpbin.org", "/base64/SGk=");
     } else {
         printf("Unknown test: %s\n", test_id);
     }

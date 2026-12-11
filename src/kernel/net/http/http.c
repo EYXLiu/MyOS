@@ -55,8 +55,6 @@ static void HTTP_DNSCallback(const char* hostname, const uint8_t ip[4], int succ
         return;
     }
 
-    printf("[HTTP] Connecting to %u.%u.%u.%u\n", ip[0], ip[1], ip[2], ip[3]);
-
     if (!TCP_Connect(ip, HTTP_PORT, HTTP_LOCAL_PORT)) {
         printf("[HTTP] TCP connection failed\n");
         http_state = HTTP_ERROR;
@@ -101,6 +99,8 @@ int HTTP_Get(const char* hostname, const char* path) {
     if (!hostname || !path)
         return 0;
 
+    log_debug("HTTP", "GET %s%s", hostname, path);
+
     if (http_state != HTTP_IDLE &&
         http_state != HTTP_FINISHED &&
         http_state != HTTP_ERROR)
@@ -120,7 +120,9 @@ int HTTP_Get(const char* hostname, const char* path) {
     http_connection = NULL;
     http_state = HTTP_RESOLVING;
 
-    printf("[HTTP] Resolving %s...\n", http_host);
+    log_debug("HTTP", "Resolving %s...", http_host);
+
+    DNS_SetCallback(HTTP_DNSCallback);
 
     if (!DNS_Query(http_host)) {
         printf("[HTTP] DNS query failed to start\n");
@@ -158,13 +160,7 @@ void HTTP_Process() {
             return;
         }
 
-        printf("[HTTP] Sending GET request...\n");
-
-        if (!TCP_SendData(
-            http_connection,
-            (const uint8_t*)request,
-            (uint16_t)length
-        )) {
+        if (!TCP_SendData(http_connection, (const uint8_t*)request, (uint16_t)length)) {
             printf("[HTTP] Failed to send request\n");
             http_state = HTTP_ERROR;
             return;
@@ -174,8 +170,6 @@ void HTTP_Process() {
     }
 
     if (http_connection->state == TCP_CLOSE_WAIT) {
-        printf("\n[HTTP] Server closed its connection\n");
-
         TCP_Close(http_connection);
         http_state = HTTP_FINISHED;
     }
@@ -183,4 +177,10 @@ void HTTP_Process() {
     if (http_connection->state == TCP_CLOSED) {
         http_state = HTTP_FINISHED;
     }
+}
+
+int HTTP_IsBusy(void) {
+    return http_state == HTTP_RESOLVING ||
+           http_state == HTTP_CONNECTING ||
+           http_state == HTTP_RECEIVING;
 }
