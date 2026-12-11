@@ -16,6 +16,12 @@
 #define HTTP_PATH_MAX 256
 #define HTTP_REQUEST_MAX 512
 
+#define HTTP_HEADER_MAX 2048
+
+static char http_header_buffer[HTTP_HEADER_MAX];
+static uint16_t http_header_length = 0;
+static int http_headers_received = 0;
+
 typedef enum {
     HTTP_IDLE,
     HTTP_RESOLVING,
@@ -48,6 +54,25 @@ static int HTTP_CopyString(char* destination, uint32_t capacity, const char* sou
     return source[i] == '\0';
 }
 
+static void HTTP_PrintBody(const uint8_t* data, uint16_t length) {
+    char buffer[1461];
+
+    while (length > 0) {
+        uint16_t chunk = length;
+
+        if (chunk > 1460)
+            chunk = 1460;
+
+        memcpy(buffer, data, chunk);
+        buffer[chunk] = '\0';
+
+        printf("%s", buffer);
+
+        data += chunk;
+        length -= chunk;
+    }
+}
+
 static void HTTP_DNSCallback(const char* hostname, const uint8_t ip[4], int success) {
     if (!success) {
         printf("[HTTP] DNS resolution failed\n");
@@ -76,20 +101,55 @@ static void HTTP_TCPReceive(TCP_Connection* connection, const uint8_t* data, uin
     if (connection != http_connection || !data || length == 0)
         return;
 
-    char buffer[1461];
-
-    if (length > 1460)
+    if (http_headers_received) {
+        HTTP_PrintBody(data, length);
         return;
+    }
 
-    memcpy(buffer, data, length);
-    buffer[length] = '\0';
+    for (uint16_t i = 0; i < length; i++) {
 
-    printf("%s", buffer);
+        if (http_header_length >= HTTP_HEADER_MAX - 1) {
+            printf("\n[HTTP] Headers too large\n");
+            http_state = HTTP_ERROR;
+            return;
+        }
+
+        http_header_buffer[http_header_length++] = data[i];
+
+        // http headers always split by /r/n/r/n
+        if (http_header_length >= 4) {
+            uint16_t pos = http_header_length - 4;
+
+            if (http_header_buffer[pos]     == '\r' &&
+                http_header_buffer[pos + 1] == '\n' &&
+                http_header_buffer[pos + 2] == '\r' &&
+                http_header_buffer[pos + 3] == '\n') {
+
+                http_header_buffer[http_header_length - 4] = '\0';
+
+                log_debug("HTTP", "%s", http_header_buffer);
+
+                http_headers_received = 1;
+
+                uint16_t body_offset = i + 1;
+                uint16_t body_length = length - body_offset;
+
+                if (body_length > 0) {
+                    HTTP_PrintBody(data + body_offset, body_length);
+                }
+
+                return;
+            }
+        }
+    }
 }
 
 void HTTP_Initialize() {
     http_state = HTTP_IDLE;
     http_connection = NULL;
+    http_header_length = 0;
+    http_headers_received = 0;
+    memset(http_header_buffer, 0, sizeof(http_header_buffer));
 
     DNS_SetCallback(HTTP_DNSCallback);
     TCP_SetReceiveCallback(HTTP_TCPReceive);
@@ -118,6 +178,11 @@ int HTTP_Get(const char* hostname, const char* path) {
     }
 
     http_connection = NULL;
+
+    http_header_length = 0;
+    http_headers_received = 0;
+    memset(http_header_buffer, 0, sizeof(http_header_buffer));
+
     http_state = HTTP_RESOLVING;
 
     log_debug("HTTP", "Resolving %s...", http_host);
