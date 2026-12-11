@@ -35,11 +35,14 @@ void Network_Initialize() {
     UDP_Initialize();
     TCP_Initialize();
 
+    // application layer
+    DNS_Initialize();
+    HTTP_Initialize();
+
+    // tcp test
     TCP_Connection* listener = TCP_Listen(1234);
     TCP_SetConnectionCallback(listener, TCP_Test2);
 
-    DNS_Initialize();
-    HTTP_Initialize();
 }
 
 void Network_Process() {
