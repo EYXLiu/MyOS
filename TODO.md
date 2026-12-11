@@ -1,3 +1,8 @@
+Current plan:
+- DHCP
+- HTTP 
+- kernel multitasking
+
 - kernel multitasking 
     - scheduling, tasks
 - syscalls
@@ -5,6 +10,6 @@
 - user applications
 
 - networking 
-    - connect to rtl8139, ethernet, arp, ipv4, icmp, udp, tcp, dns, curl
+    - curl
 - graphics
     - vbe, framebuffer, connect to gpu
