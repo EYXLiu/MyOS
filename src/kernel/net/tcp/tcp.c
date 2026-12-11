@@ -49,7 +49,8 @@ TCP_Connection* TCP_FindConnection(const uint8_t remote_ip[4], uint16_t local_po
     for (int i = 0; i < TCP_MAX_CONNECTIONS; i++) {
         TCP_Connection* connection = &connections[i];
 
-        if (connection->state == TCP_ESTABLISHED &&
+        if (connection->state != TCP_CLOSED &&
+            connection->state != TCP_LISTEN &&
             connection->local_port == local_port &&
             connection->remote_port == remote_port &&
             memcmp(connection->remote_ip, remote_ip, 4) == 0) {
@@ -116,25 +117,21 @@ void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip
     if (!packet || !source_ip || !destination_ip)
         return;
 
-    // Minimum TCP header is 20 bytes
-    if (length < sizeof(TCP_Header))
+    if (length < sizeof(TCP_Header) || length > 65535)
         return;
 
     const TCP_Header* header = (const TCP_Header*)packet;
 
-    // Header length is stored in the upper 4 bits
     uint8_t header_length = (header->data_offset >> 4) * 4;
 
     if (header_length < 20 || header_length > length)
         return;
 
-    // Validate TCP checksum
     if (TCP_Checksum(source_ip, destination_ip, packet, (uint16_t)length) != 0) {
         log_debug("TCP", "Invalid TCP checksum");
         return;
     }
 
-    // Extract fields (network byte order)
     uint16_t source_port = __builtin_bswap16(header->source_port);
     uint16_t destination_port = __builtin_bswap16(header->destination_port);
 
@@ -144,7 +141,9 @@ void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip
 
     uint8_t flags = header->flags;
 
-    if ((flags & (TCP_FLAG_SYN | TCP_FLAG_ACK)) == (TCP_FLAG_SYN | TCP_FLAG_ACK)) {
+    // Handle SYN-ACK
+    if ((flags & (TCP_FLAG_SYN | TCP_FLAG_ACK)) ==
+        (TCP_FLAG_SYN | TCP_FLAG_ACK)) {
 
         for (int i = 0; i < TCP_MAX_CONNECTIONS; i++) {
             TCP_Connection* connection = &connections[i];
@@ -152,21 +151,18 @@ void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip
             if (connection->state != TCP_SYN_SENT)
                 continue;
 
-            if (connection->local_port != destination_port ||
-                connection->remote_port != source_port)
+            if (connection->local_port != destination_port || connection->remote_port != source_port)
                 continue;
 
-            if (memcmp(connection->remote_ip, source_ip, 4) != 0)
+            if (memcmp(connection->remote_ip, source_ip, 4) != 0 || memcmp(connection->local_ip, destination_ip, 4) != 0)
                 continue;
 
-            // Verify acknowledgment of our SYN
             if (acknowledgment_number != connection->sequence_number)
                 continue;
 
             connection->acknowledgment_number = sequence_number + 1;
 
-            // Send final ACK
-            TCP_Send(
+            if (!TCP_Send(
                 connection->remote_ip,
                 connection->local_port,
                 connection->remote_port,
@@ -175,31 +171,31 @@ void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip
                 TCP_FLAG_ACK,
                 NULL,
                 0
-            );
+            )) {
+                return;
+            }
 
             connection->state = TCP_ESTABLISHED;
 
             log_debug("TCP", "Connection established!");
-
             return;
         }
     }
 
-    // Find the matching established connection
     TCP_Connection* connection = NULL;
 
     for (int i = 0; i < TCP_MAX_CONNECTIONS; i++) {
         TCP_Connection* current = &connections[i];
 
-        if (current->state != TCP_ESTABLISHED)
+        if (current->state == TCP_CLOSED ||
+            current->state == TCP_LISTEN ||
+            current->state == TCP_SYN_SENT)
             continue;
 
-        if (current->local_port != destination_port ||
-            current->remote_port != source_port)
+        if (current->local_port != destination_port || current->remote_port != source_port)
             continue;
 
-        if (memcmp(current->remote_ip, source_ip, 4) != 0 ||
-            memcmp(current->local_ip, destination_ip, 4) != 0)
+        if (memcmp(current->remote_ip, source_ip, 4) != 0 || memcmp(current->local_ip, destination_ip, 4) != 0)
             continue;
 
         connection = current;
@@ -209,43 +205,100 @@ void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip
     if (!connection)
         return;
 
-    // Calculate TCP payload length
-    uint16_t payload_length = length - header_length;
-
-    // No application data?
-    if (payload_length == 0)
-        return;
-
-    // Make sure this is the next expected segment
-    if (sequence_number != connection->acknowledgment_number)
-        return;
-
-    // Advance our expected receive sequence number
-    uint32_t next_ack = sequence_number + payload_length;
-
-    // Send acknowledgment
-    if (!TCP_Send(
-        connection->remote_ip,
-        connection->local_port,
-        connection->remote_port,
-        connection->sequence_number,
-        next_ack,
-        TCP_FLAG_ACK,
-        NULL,
-        0
-    )) {
+    // Handle reset
+    if (flags & TCP_FLAG_RST) {
+        connection->state = TCP_CLOSED;
+        log_debug("TCP", "Connection reset");
         return;
     }
 
-    connection->acknowledgment_number = next_ack;
+    uint16_t payload_length = length - header_length;
 
-    // Deliver data to the registered application
-    if (receive_callback) {
-        receive_callback(
-            connection,
-            packet + header_length,
-            payload_length
-        );
+    // Verify that this is the next expected incoming segment
+    if (sequence_number != connection->acknowledgment_number)
+        return;
+
+    // Handle acknowledgment of our transmitted data/FIN.
+    if (flags & TCP_FLAG_ACK) {
+
+        if (acknowledgment_number == connection->sequence_number) {
+
+            switch (connection->state) {
+
+                case TCP_FIN_WAIT_1:
+                    connection->state = TCP_FIN_WAIT_2;
+                    log_debug("TCP", "FIN acknowledged");
+                    break;
+
+                case TCP_CLOSING:
+                    connection->state = TCP_TIME_WAIT;
+                    log_debug("TCP", "Entering TIME_WAIT");
+                    break;
+
+                case TCP_LAST_ACK:
+                    connection->state = TCP_CLOSED;
+                    log_debug("TCP", "Connection closed");
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+
+    // Handle incoming data or FIN
+    if (payload_length > 0 || (flags & TCP_FLAG_FIN)) {
+
+        uint32_t next_ack =
+            sequence_number + payload_length;
+
+        if (flags & TCP_FLAG_FIN)
+            next_ack++;
+
+        // Acknowledge received data/FIN.
+        if (!TCP_Send(
+            connection->remote_ip,
+            connection->local_port,
+            connection->remote_port,
+            connection->sequence_number,
+            next_ack,
+            TCP_FLAG_ACK,
+            NULL,
+            0
+        )) {
+            return;
+        }
+
+        connection->acknowledgment_number = next_ack;
+
+        // Deliver application data
+        if (payload_length > 0 && receive_callback) {
+            receive_callback(connection, packet + header_length, payload_length);
+        }
+
+        // Handle remote FIN
+        if (flags & TCP_FLAG_FIN) {
+
+            log_debug("TCP", "Received FIN");
+
+            switch (connection->state) {
+
+                case TCP_ESTABLISHED:
+                    connection->state = TCP_CLOSE_WAIT;
+                    break;
+
+                case TCP_FIN_WAIT_1:
+                    connection->state = TCP_CLOSING;
+                    break;
+
+                case TCP_FIN_WAIT_2:
+                    connection->state = TCP_TIME_WAIT;
+                    break;
+
+                default:
+                    break;
+            }
+        }
     }
 }
 
@@ -291,6 +344,40 @@ int TCP_Connect(const uint8_t destination_ip[4], uint16_t destination_port, uint
     connection->sequence_number++;
 
     log_debug("TCP", "SYN sent, waiting for SYN-ACK");
+
+    return 1;
+}
+
+int TCP_Close(TCP_Connection* connection) {
+    if (!connection)
+        return 0;
+
+    if (connection->state != TCP_ESTABLISHED && connection->state != TCP_CLOSE_WAIT)
+        return 0;
+
+    uint8_t flags = TCP_FLAG_FIN | TCP_FLAG_ACK;
+
+    if (!TCP_Send(
+        connection->remote_ip,
+        connection->local_port,
+        connection->remote_port,
+        connection->sequence_number,
+        connection->acknowledgment_number,
+        flags,
+        NULL,
+        0
+    )) {
+        return 0;
+    }
+
+    connection->sequence_number++;
+
+    if (connection->state == TCP_ESTABLISHED)
+        connection->state = TCP_FIN_WAIT_1;
+    else
+        connection->state = TCP_LAST_ACK;
+
+    log_debug("TCP", "FIN sent");
 
     return 1;
 }

@@ -61,6 +61,7 @@ void TCP_Initialize();
 int TCP_Send(const uint8_t destination_ip[4], uint16_t source_port, uint16_t destination_port, uint32_t sequence_number, uint32_t acknowledgment_number, uint8_t flags, const uint8_t* data, uint16_t data_length);
 void TCP_Receive(const uint8_t* packet, uint32_t length, const uint8_t source_ip[4], const uint8_t destination_ip[4]);
 int TCP_Connect(const uint8_t destination_ip[4], uint16_t destination_port, uint16_t local_port);
+int TCP_Close(TCP_Connection* connection);
 
 TCP_Connection* TCP_FindConnection(const uint8_t remote_ip[4], uint16_t local_port, uint16_t remote_port);
 int TCP_SendData(TCP_Connection* connection, const uint8_t* data, uint16_t length);

@@ -11,5 +11,9 @@ print("Connected:", addr)
 
 conn.sendall(b"mac")
 
+response = conn.recv(1024)
+
+print("Received:", response.decode())
+
 conn.close()
 server.close()
