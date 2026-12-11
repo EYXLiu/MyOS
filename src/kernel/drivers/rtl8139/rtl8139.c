@@ -325,12 +325,6 @@ void RTL8139_SendPacket(const uint8_t *data, uint16_t length) {
     tx_slot = (tx_slot + 1) % RTL8139_TX_SLOTS;
 }
 
-
-static void WriteBE16(uint8_t *p, uint16_t value) {
-    p[0] = (value >> 8) & 0xFF;
-    p[1] = value & 0xFF;
-}
-
 void RTL8139_GetMAC(uint8_t mac_out[6]) {
     memcpy(mac_out, mac, 6);
 }
