@@ -11,6 +11,14 @@
 #include <memory.h>
 #include <debug.h>
 
+#define ARP_PENDING_REQUEST_COUNT 8
+
+typedef struct {
+    uint8_t valid;
+    uint8_t ip[4];
+} ARPPendingRequest;
+
+static ARPPendingRequest pending_requests[ARP_PENDING_REQUEST_COUNT];
 static ARPEntry arp_cache[ARP_CACHE_SIZE];
 
 static uint8_t ReadBE8(const uint8_t* p) {
@@ -30,7 +38,38 @@ static int IP_Equals(const uint8_t* a, const uint8_t* b) {
     return memcmp(a, b, 4) == 0;
 }
 
+static int ARP_IsRequestPending(const uint8_t ip[4]) {
+    for (int i = 0; i < ARP_PENDING_REQUEST_COUNT; i++) {
+        if (pending_requests[i].valid &&
+            IP_Equals(pending_requests[i].ip, ip)) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static void ARP_MarkRequestPending(const uint8_t ip[4]) {
+    for (int i = 0; i < ARP_PENDING_REQUEST_COUNT; i++) {
+        if (!pending_requests[i].valid) {
+            memcpy(pending_requests[i].ip, ip, 4);
+            pending_requests[i].valid = 1;
+            return;
+        }
+    }
+}
+
+static void ARP_ClearRequestPending(const uint8_t ip[4]) {
+    for (int i = 0; i < ARP_PENDING_REQUEST_COUNT; i++) {
+        if (pending_requests[i].valid &&
+            IP_Equals(pending_requests[i].ip, ip)) {
+            pending_requests[i].valid = 0;
+        }
+    }
+}
+
 void ARP_Initialize(void) {
+    memset(pending_requests, 0, sizeof(pending_requests));
     memset(arp_cache, 0, sizeof(arp_cache));
     ARP_QueueInitialize();
 }
@@ -54,6 +93,8 @@ void ARP_AddEntry(const uint8_t ip[4], const uint8_t mac[6]) {
     memcpy(arp_cache[slot].ip, ip, 4);
     memcpy(arp_cache[slot].mac, mac, 6);
     arp_cache[slot].valid = 1;
+
+    ARP_ClearRequestPending(ip);
     ARP_FlushPending(ip, mac);
 }
 
@@ -69,6 +110,10 @@ int ARP_Lookup(const uint8_t ip[4], uint8_t mac_out[6]) {
 }
 
 void ARP_SendRequest(const uint8_t target_ip[4]) {
+    if (ARP_IsRequestPending(target_ip))
+        return;
+    ARP_MarkRequestPending(target_ip);
+    
     uint8_t packet[ARP_PACKET_SIZE] = {0};
     uint8_t ethernet_broadcast[6];
 
